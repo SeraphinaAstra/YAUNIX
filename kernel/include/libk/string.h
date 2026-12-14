@@ -138,12 +138,12 @@ void int_to_string(int, char *);
 int   strcmp(const char *x, const char *y);
 char *strdup_user(const char *str);
 char *strdup(const char *str);
-char *strchr(const char *str, char c);
+char *strchr(const char *str, int c);
 char *strdup_s(const char *mem, int len);
-char *strchr_r(const char *str, char c);
+char *strchr_r(const char *str, int c);
 int   strcpy_s(char *dest, const char *str, int max);
 char *strcpy(char *dest, const char *src);
 char *strcat(char *buf, const char *str);
-char *strrchr(char *str, int c);
+char *strrchr(const char *str, int c);
 
 #endif

@@ -2,8 +2,8 @@
 
 ## Next
 
-- [ ] Fix the header clashes (`strchr`) so yanix code compiles for PowerPC
-- [ ] Bring up the virtual filesystem with a RAM disk (`ls`, `cat`)
+- [ ] Writable RAM filesystem and file descriptors
+- [ ] Real `printk` formatting
 - [ ] Read the memory map from the device tree; page allocator
 - [ ] Timer (decrementer) interrupt
 

@@ -15,8 +15,8 @@ Robbe De Greef ("Yet Another uNIX clone"), taken in its own direction.
 
 ## Where it is
 
-It netboots, gives you a tiny prompt, and can take the MMU and screen over from
-Open Firmware. It is **not** a usable OS yet: no filesystem, processes, user
+It netboots, gives you a tiny prompt with `ls` and `cat` over built-in files, and can take the MMU and screen over from
+Open Firmware. It is **not** a usable OS yet: no disk filesystem, processes, user
 programs, or keyboard driver of its own.
 
 - [PROGRESS.md](PROGRESS.md): what works, and where it has been tested

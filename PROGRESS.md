@@ -9,6 +9,7 @@ Last updated: 2026-12-14
 | Boot through Open Firmware, prompt, keyboard | works | works (netboot) |
 | `takeover`: own BATs, framebuffer text, exception dump | works | works (8-bit framebuffer) |
 | `mem`: kernel heap test | works | **not tested** |
+| `ls`, `cat`: RAM filesystem on yanix's VFS | works | **not tested** |
 
 ## Log
 
@@ -18,12 +19,17 @@ Last updated: 2026-12-14
 - **Milestone 3:** `kmalloc`/`kfree` on yanix's linked-list allocator. Fixed a
   null pointer dereference when the heap was full.
 
+- **Milestone 4:** yanix's VFS tree and path lookup, with built-in read-only files.
+
 ## Porting state of yanix
 
 First PowerPC syntax check of the 67 C files outside `arch/`: 22 passed, 45 did
 not (44 on a conflicting `strchr` declaration, 1 on a missing `OS_NAME`). Passing
 a syntax check does not mean a file works, and later errors may be hidden.
-Actually linked into the kernel so far: `drivers/video/font.c`, `mm/linkedlist.c`.
+After fixing header clashes, 57 of 67 pass the syntax check.
+Linked into the kernel so far: `drivers/video/font.c`, `mm/linkedlist.c`,
+`fs/vfs/vfs.c`, `libk/string/string.c`. Unused functions are dropped at link time,
+so file descriptors, writing, and ext2 are **not** ported yet.
 
 ## PCC
 

@@ -368,7 +368,7 @@ char *strdup(const char *str)
 	return newstr;
 }
 
-char *strchr(const char *str, char c)
+char *strchr(const char *str, int c)
 {
 	while (*str)
 	{
@@ -388,7 +388,7 @@ char *strdup_s(const char *mem, int len)
 	return new;
 }
 
-char *strchr_r(const char *str, char c)
+char *strchr_r(const char *str, int c)
 {
 	int end = strlen(str);
 

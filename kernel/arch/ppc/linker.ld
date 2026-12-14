@@ -3,7 +3,7 @@ PHDRS { kernel PT_LOAD FLAGS(7); }
 SECTIONS
 {
     . = 0x01000000;
-    .text   : { *(.text.start) *(.text*) } :kernel
+    .text   : { KEEP(*(.text.start)) *(.text*) } :kernel
     .rodata : { *(.rodata*) }
     .data   : { *(.data*) *(.sdata*) }
     .bss    : {

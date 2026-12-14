@@ -2,6 +2,7 @@
 #include "of.h"
 #include "trap.h"
 #include "kheap.h"
+#include "ramfs.h"
 
 #define HEAP_SIZE (8u << 20)
 
@@ -59,12 +60,27 @@ static void memtest(void)
         kfree(blocks[--n]);
 }
 
+static int starts(const char *s, const char *prefix)
+{
+    while (*prefix && *s == *prefix)
+        s++, prefix++;
+    return !*prefix;
+}
+
 static void run(const char *cmd)
 {
     if (streq(cmd, "help"))
-        of_puts("help  ver  mem  takeover  exit\n");
+        of_puts("help  ver  ls  cat  mem  takeover  exit\n");
     else if (streq(cmd, "ver"))
         of_puts("YAUNIX ppc32, milestone 1\n");
+    else if (streq(cmd, "ls"))
+        ramfs_ls("/");
+    else if (starts(cmd, "ls /"))
+        ramfs_ls(cmd + 3);
+    else if (starts(cmd, "cat /"))
+        ramfs_cat(cmd + 4);
+    else if (starts(cmd, "cat"))
+        of_puts("usage: cat /path\n");
     else if (streq(cmd, "mem"))
         memtest();
     else if (streq(cmd, "takeover"))
@@ -85,6 +101,8 @@ void kmain(of_entry_t entry)
     of_puts("\nYAUNIX booting on PowerPC\n");
     if (kheap_init(of_claim(HEAP_SIZE, 0x1000), HEAP_SIZE))
         of_puts("no memory for the kernel heap\n");
+    else if (ramfs_init())
+        of_puts("no memory for the RAM filesystem\n");
     of_puts("# ");
     for (;;) {
         c = of_getc();

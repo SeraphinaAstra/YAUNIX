@@ -53,6 +53,8 @@ At the YAUNIX prompt:
 |---|---|
 | `help` | List commands |
 | `ver` | Version |
+| `ls [/path]` | List a directory |
+| `cat /path` | Print a file |
 | `mem` | Test the kernel heap |
 | `takeover` | Leave Open Firmware and show a test crash dump. Power off afterwards. |
 | `exit` | Return to Open Firmware |
