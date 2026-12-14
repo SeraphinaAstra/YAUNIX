@@ -31,19 +31,26 @@ Nothing is written to the Mac's disk.
 1. Connect the Mac to your PC by Ethernet. The PC needs an address on that link
    and something handing out addresses (for example a NetworkManager "shared"
    connection, which gives the PC `10.42.0.1`).
-2. Serve the build directory over TFTP (leave it running; allow UDP 69 in any
-   firewall):
+2. Power the Mac on into Open Firmware (see step 4) so the link comes up, and
+   check that the PC has its address with `ip -4 addr`.
+3. From the **repository root**, serve the build directory over TFTP (leave it
+   running; allow UDP 69 in any firewall):
 
    ```sh
+   cd /path/to/yaunix
    sudo dnsmasq -d -C /dev/null --port=0 --enable-tftp --tftp-root="$PWD/kernel/arch/ppc" --listen-address=10.42.0.1 --bind-interfaces
    ```
 
-3. On the Mac, hold **Cmd+Option+O+F** at power-on (**Win+Alt+O+F** on a PC
+4. On the Mac, hold **Cmd+Option+O+F** at power-on (**Win+Alt+O+F** on a PC
    keyboard), then:
 
    ```
    boot enet:10.42.0.1,yaunix.elf
    ```
+
+`Cannot assign requested address` means the PC does not have `10.42.0.1` yet:
+check the cable and that the Mac is on, or bring the connection up with
+`nmcli connection up <name>`.
 
 ## Commands
 
