@@ -72,3 +72,34 @@ void of_exit(void)
 
     of_call("exit", 0, 0, a);
 }
+
+static int prop(int node, const char *name, uint32_t *out)
+{
+    uint32_t a[4] = { node, (uint32_t)name, (uint32_t)out, 4 };
+
+    return of_call("getprop", 4, 1, a) == 4 ? 0 : -1;
+}
+
+static int fb_from(int node, struct fbinfo *fb)
+{
+    return prop(node, "address", &fb->addr) || prop(node, "width", &fb->width) ||
+           prop(node, "height", &fb->height) || prop(node, "depth", &fb->depth) ||
+           prop(node, "linebytes", &fb->linebytes) ? -1 : 0;
+}
+
+int of_framebuffer(struct fbinfo *fb)
+{
+    uint32_t a[1] = { of_stdout };
+    uint32_t b[1] = { (uint32_t)"screen" };
+
+    if (fb_from(of_call("instance-to-package", 1, 1, a), fb) == 0)
+        return 0;
+    return fb_from(of_call("finddevice", 1, 1, b), fb);
+}
+
+void of_quiesce(void)
+{
+    uint32_t a[1];
+
+    of_call("quiesce", 0, 0, a);
+}

@@ -2,13 +2,15 @@ CC      = clang --target=powerpc-unknown-elf
 CFLAGS  = -mcpu=7450 -mno-altivec -msoft-float -ffreestanding -fno-pic -fno-stack-protector -O2 -Wall -Wextra
 LD      = ld.lld
 LDFLAGS = -m elf32ppc -static -T linker.ld
-OBJS    = boot/start.o of.o main.o
+OBJS    = boot/start.o boot/mmu.o of.o main.o fb.o trap.o font.o
 
 all: yaunix.elf yaunix-qemu.elf
 
 yaunix.elf: $(OBJS) linker.ld
 	$(LD) $(LDFLAGS) $(OBJS) -o $@
-$(OBJS): of.h
+$(OBJS): of.h fb.h trap.h
+font.o: ../../drivers/video/font.c
+	$(CC) $(CFLAGS) -c $< -o $@
 # QEMU's -kernel relocates by physical address, so its copy needs a load address of 0.
 # Use yaunix.elf (not this one) on real hardware.
 qemu.ld: linker.ld
