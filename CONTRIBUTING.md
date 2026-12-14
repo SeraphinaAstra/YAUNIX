@@ -63,7 +63,8 @@ At the YAUNIX prompt:
 | `ls [/path]` | List a directory |
 | `cat /path` | Print a file |
 | `mem` | Test the kernel heap |
-| `takeover` | Leave Open Firmware and show a test crash dump. Power off afterwards. |
+| `takeover` | Leave Open Firmware; the prompt continues on our own drivers |
+| `crash` | Deliberate trap (after `takeover`, shows our crash dump) |
 | `exit` | Return to Open Firmware |
 
 At the Open Firmware prompt: `mac-boot` continues into Mac OS, `shut-down`

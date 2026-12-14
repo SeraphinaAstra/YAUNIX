@@ -12,7 +12,8 @@
 - [ ] Page tables and segment registers
 - [ ] Context switching, scheduler, system calls, user mode
 - [ ] ELF loader for big-endian PowerPC
-- [ ] USB (OHCI) keyboard, needed to type after `takeover`
+- [x] USB (OHCI) keyboard
+- [ ] Key repeat, hot-plug, console scrolling
 - [ ] Disk (ATA) and ext2, with byte swapping
 - [ ] Network
 

@@ -1,7 +1,8 @@
 /* Text console drawn straight into the framebuffer, using yanix's font. */
 #include "fb.h"
 
-uint8_t *font_getchar(unsigned char c);   /* kernel/drivers/video/font.c */
+uint8_t *font_getchar(unsigned char c);
+uint8_t font_getchar_width(char c);       /* wide glyphs use 2 bytes a row */   /* kernel/drivers/video/font.c */
 
 static struct fbinfo fb;
 static uint32_t col, row;
@@ -34,6 +35,13 @@ void fb_init(const struct fbinfo *info)
 
 static void putc(char c)
 {
+    if (c == '\r')
+        return;
+    if (c == '\b') {
+        if (col)
+            col--;
+        return;
+    }
     if (c == '\n' || (col + 1) * 10 > fb.width) {
         col = 0;
         row++;
@@ -43,12 +51,18 @@ static void putc(char c)
     if (c == '\n')
         return;
 
-    const uint8_t *g = font_getchar((unsigned char)c);
-    if (g)
-        for (int y = 0; y < 16; y++)
-            for (int x = 0; x < 8; x++)
-                pixel(col * 10 + x, row * 16 + y, g[y] & (0x80 >> x));
+    const uint8_t *g = c == ' ' ? 0 : font_getchar((unsigned char)c);
+    int width = g ? font_getchar_width(c) : 0, stride = (width + 7) / 8;
+    for (int y = 0; y < 16; y++)
+        for (int x = 0; x < 10; x++)
+            pixel(col * 10 + x, row * 16 + y,
+                  x < width && (g[y * stride + x / 8] & (0x80 >> (x % 8))));
     col++;
+}
+
+void fb_putc(char c)
+{
+    putc(c);
 }
 
 void fb_puts(const char *s)

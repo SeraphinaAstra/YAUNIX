@@ -4,6 +4,8 @@
 
 static of_entry_t of_entry;
 static int of_stdin, of_stdout;
+static void (*own_put)(char);
+static int (*own_get)(void);
 
 static int of_call(const char *service, int nargs, int nret, uint32_t *a)
 {
@@ -44,6 +46,10 @@ void of_putc(char c)
 {
     uint32_t a[3];
 
+    if (own_put) {
+        own_put(c);
+        return;
+    }
     if (c == '\n')
         of_putc('\r');
     a[0] = of_stdout;
@@ -60,6 +66,9 @@ void of_puts(const char *s)
 
 int of_getc(void)
 {
+    if (own_get)
+        return own_get();
+
     char c;
     uint32_t a[3] = { of_stdin, (uint32_t)&c, 1 };
 
@@ -69,6 +78,11 @@ int of_getc(void)
 void of_exit(void)
 {
     uint32_t a[1];
+
+    if (own_put) {
+        of_puts("firmware is gone; hold the power button\n");
+        return;
+    }
 
     of_call("exit", 0, 0, a);
 }
@@ -117,4 +131,62 @@ void *of_claim(uint32_t size, uint32_t align)
     int r = of_call("claim", 3, 1, a);
 
     return r == -1 ? 0 : (void *)(uintptr_t)r;
+}
+
+void of_redirect(void (*put)(char), int (*get)(void))
+{
+    own_put = put;
+    own_get = get;
+}
+
+static int tree(const char *service, int node)
+{
+    uint32_t a[1] = { node };
+    int r = of_call(service, 1, 1, a);
+
+    return r == -1 ? 0 : r;
+}
+
+static void scan(int node, uint32_t *bases, int max, int *n)
+{
+    for (; node; node = tree("peer", node)) {
+        uint32_t class = 0, regs[5 * 6];
+        uint32_t a[4] = { node, (uint32_t)"assigned-addresses", (uint32_t)regs,
+                          sizeof regs };
+
+        if (prop(node, "class-code", &class) == 0 && class == 0x0c0310) {
+            int len = of_call("getprop", 4, 1, a);
+
+            /* entries are phys.hi, phys.mid, phys.lo, size.hi, size.lo */
+            for (int i = 0; len > 0 && i + 5 <= len / 4; i += 5)
+                if ((regs[i] & 0xff) == 0x10 && *n < max) {
+                    bases[(*n)++] = regs[i + 2];
+                    break;
+                }
+        }
+        scan(tree("child", node), bases, max, n);
+    }
+}
+
+int of_find_ohci(uint32_t *bases, int max)
+{
+    int n = 0;
+
+    scan(tree("peer", 0), bases, max, &n);
+    return n;
+}
+
+uint32_t of_timebase_hz(void)
+{
+    uint32_t b[1] = { (uint32_t)"/cpus/@0" }, hz = 0;
+    int cpu = of_call("finddevice", 1, 1, b);
+
+    if (cpu == -1 || prop(cpu, "timebase-frequency", &hz)) {
+        uint32_t c[1] = { (uint32_t)"/cpus" };
+
+        for (cpu = tree("child", of_call("finddevice", 1, 1, c)); cpu; cpu = tree("peer", cpu))
+            if (!prop(cpu, "timebase-frequency", &hz))
+                break;
+    }
+    return hz ? hz : 33000000;
 }

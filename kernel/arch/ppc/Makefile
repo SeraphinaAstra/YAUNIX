@@ -2,13 +2,13 @@ CC      = clang --target=powerpc-unknown-elf
 CFLAGS  = -mcpu=7450 -mno-altivec -msoft-float -ffreestanding -ffunction-sections -fdata-sections -fno-pic -fno-stack-protector -O2 -Wall -Wextra
 LD      = ld.lld
 LDFLAGS = -m elf32ppc -static --gc-sections -T linker.ld
-OBJS    = boot/start.o boot/mmu.o of.o main.o fb.o trap.o font.o kheap.o linkedlist.o ramfs.o vfs.o string.o
+OBJS    = boot/start.o boot/mmu.o of.o main.o fb.o trap.o font.o kheap.o linkedlist.o ramfs.o vfs.o string.o usb.o
 
 all: yaunix.elf yaunix-qemu.elf
 
 yaunix.elf: $(OBJS) linker.ld
 	$(LD) $(LDFLAGS) $(OBJS) -o $@
-$(OBJS): of.h fb.h trap.h kheap.h ramfs.h
+$(OBJS): of.h fb.h trap.h kheap.h ramfs.h usb.h
 # yanix code is built against its own headers and vendored newlib ones
 YINC = -nostdlibinc -Iinclude -I../../include -isystem ../../../sysroot/usr/include -I../../../external -I../..
 ramfs.o: ramfs.c

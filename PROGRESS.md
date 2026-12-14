@@ -8,8 +8,9 @@ Last updated: 2026-12-14
 |---|---|---|
 | Boot through Open Firmware, prompt, keyboard | works | works (netboot) |
 | `takeover`: own BATs, framebuffer text, exception dump | works | works (8-bit framebuffer) |
-| `mem`: kernel heap test | works | **not tested** |
-| `ls`, `cat`: RAM filesystem on yanix's VFS | works | **not tested** |
+| `mem`: kernel heap test | works | works |
+| `ls`, `cat`: RAM filesystem on yanix's VFS | works | works |
+| Prompt after `takeover` with our own USB keyboard driver | works (also behind a hub) | **not tested** |
 
 ## Log
 
@@ -20,6 +21,9 @@ Last updated: 2026-12-14
   null pointer dereference when the heap was full.
 
 - **Milestone 4:** yanix's VFS tree and path lookup, with built-in read-only files.
+
+- **Milestone 5:** polled OHCI and USB keyboard driver; the prompt keeps working
+  after `takeover`.
 
 ## Porting state of yanix
 
@@ -40,6 +44,6 @@ PowerPC backend has not been tested.
 
 - Assumes virtual == physical for the kernel and framebuffer.
 - Only the first 256 MB of RAM is mapped.
-- After `takeover` there is no keyboard; it ends in a deliberate trap.
+- USB: keyboards only, no hot-plug, no key repeat, US layout.
 - The console clears the screen when full instead of scrolling.
 - Booting the ELF from a CD image in QEMU's OpenBIOS does not work.
