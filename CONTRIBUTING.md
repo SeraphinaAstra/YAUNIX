@@ -1,0 +1,77 @@
+# Contributing
+
+## Toolchain
+
+No cross GCC is needed. You need `clang`, `ld.lld`, `make`, and
+`qemu-system-ppc`; for netbooting, `dnsmasq`. Known to work: clang/lld 23.1.5,
+QEMU 11.1.4, on Arch Linux.
+
+## Build and run in QEMU
+
+```sh
+cd kernel/arch/ppc
+make            # builds yaunix.elf and yaunix-qemu.elf
+make run        # Ctrl-A then X quits
+make clean
+```
+
+Boot `yaunix.elf` on real hardware. `yaunix-qemu.elf` is the same kernel with a
+load address of 0, because QEMU's `-kernel` relocates by physical address.
+
+To test `takeover`, run QEMU with a display (drop `-nographic`):
+
+```sh
+qemu-system-ppc -M mac99 -cpu g4 -m 256 -kernel yaunix-qemu.elf
+```
+
+## Netboot on an eMac
+
+Nothing is written to the Mac's disk.
+
+1. Connect the Mac to your PC by Ethernet. The PC needs an address on that link
+   and something handing out addresses (for example a NetworkManager "shared"
+   connection, which gives the PC `10.42.0.1`).
+2. Serve the build directory over TFTP (leave it running; allow UDP 69 in any
+   firewall):
+
+   ```sh
+   sudo dnsmasq -d -C /dev/null --port=0 --enable-tftp --tftp-root="$PWD/kernel/arch/ppc" --listen-address=10.42.0.1 --bind-interfaces
+   ```
+
+3. On the Mac, hold **Cmd+Option+O+F** at power-on (**Win+Alt+O+F** on a PC
+   keyboard), then:
+
+   ```
+   boot enet:10.42.0.1,yaunix.elf
+   ```
+
+## Commands
+
+At the YAUNIX prompt:
+
+| Command | What it does |
+|---|---|
+| `help` | List commands |
+| `ver` | Version |
+| `mem` | Test the kernel heap |
+| `takeover` | Leave Open Firmware and show a test crash dump. Power off afterwards. |
+| `exit` | Return to Open Firmware |
+
+At the Open Firmware prompt: `mac-boot` continues into Mac OS, `shut-down`
+powers off.
+
+## Writing code
+
+- The CPU is 32-bit **big-endian**. Be careful with on-disk and on-wire formats.
+- Kernel code is built without floating point or AltiVec.
+- Open Firmware calls (`of_*`) are only valid before `takeover`.
+- To port a yanix file, add a rule for it in `kernel/arch/ppc/Makefile` using
+  `$(YINC)`. PowerPC replacements for x86 headers go in `kernel/arch/ppc/include/`.
+- Formatting follows `.clang-format`.
+
+## Before sending a change
+
+- `make` with no new warnings, and try it in QEMU.
+- Say what you tested it on. QEMU passing does not mean real hardware works.
+- Update [PROGRESS.md](PROGRESS.md) and [TODO.md](TODO.md).
+- List the files you changed.

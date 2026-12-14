@@ -1,45 +1,41 @@
-# Regular
+# TODO
 
-- [ ] Make the bootloader multiboot compliant
-- [ ] Rename vector "copy" function to "duplicate"
+## Next
 
-# Possible reasons for future bugs
+- [ ] Fix the header clashes (`strchr`) so yanix code compiles for PowerPC
+- [ ] Bring up the virtual filesystem with a RAM disk (`ls`, `cat`)
+- [ ] Read the memory map from the device tree; page allocator
+- [ ] Timer (decrementer) interrupt
 
-- Paging system does not necessairilly allocate continues blocks of real memory
-  This can be a problem if the paging system allocates page tables,
-  I am not sure though
+## Then
 
-# well... todo
+- [ ] Page tables and segment registers
+- [ ] Context switching, scheduler, system calls, user mode
+- [ ] ELF loader for big-endian PowerPC
+- [ ] USB (OHCI) keyboard, needed to type after `takeover`
+- [ ] Disk (ATA) and ext2, with byte swapping
+- [ ] Network
 
-threading is a terrible soup. We will have to change the whole multitasking 
-system because we used to switch on task and now will switch on thread
-this creates the problem of stacks. Each thread will have its own stack
-duplicated from the caller thread. now thats all fine and dandy but that means
-we need to create a system to reliably create stacks with a non-heap address
-but the data does need to be, like, a different page n stuff. Yea i know it's bad
-but once this is over we will have (nearly) no problem running SMP stuff.
+## Self-hosting
 
-why do the stacks have to be non heap ??? I don't remember and it would make 
-everything a lot harder
+- [ ] Test PCC's PowerPC backend: structs, varargs, function pointers, floats
+- [ ] Fork PCC and fix what fails
+- [ ] Choose an assembler and linker that can run on YAUNIX
+- [ ] Build userland, then the kernel, with PCC, on the eMac
 
-lets just create a new stack and copy it from its contents
-better yet, let's create a heap specifically for this
-that would not be secure or something but it would be simple and i care more
-about that currently
+## Recovery
 
-we are going to give a timeslice to a task
-and then that task gives the individual threads CPU's ?
-that's simple and very inefficient, .... perfect
+- [ ] Rescue shell and tools in a RAM disk inside the kernel image
+- [ ] Keep a known-good kernel bootable from Open Firmware
 
-okay so i was wrong wth
+## Cleanup
 
-THREADS ARE NEVER COPIED stupid me
-thread stacks can very well be in heap addresses because they start at an 
-arbitrary entry point in the program meaning the stack is fresh and without 
-ret calls. Whatever it's still complicated asf
+- [ ] Remove x86 code as PowerPC replaces it
+- [ ] Scroll the console
 
-the problem is really the first thread but now that i think abt it i really don't 
-think we should've changed anything oml i could have just left the first thread as
-it was and just spawning new ones with fresh stacks
+## Inherited from yanix
 
-HHHHHHHHHH
+- [ ] Rework threading (each thread needs its own stack)
+- [ ] Paging does not guarantee contiguous physical memory for page tables
+- [ ] Rename vector "copy" to "duplicate"
+- [ ] Rewrite or finish the ext2 driver
