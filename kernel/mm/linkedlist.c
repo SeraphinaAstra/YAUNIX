@@ -1,6 +1,5 @@
 #include <errno.h>
 #include <mm/linkedlist.h>
-#include <mm/paging.h>
 #include <sys/types.h>
 
 #include <debug.h>
@@ -379,6 +378,8 @@ struct ll_node *get_free(size_t searchsize, struct linkedlist *list,
 	/* Expand the heap */
 expand:;
 	struct ll_node *newnode = expand_heap(searchsize, list, pagealigned);
+	if (!newnode)
+		return 0; /* heap is full */
 	add_to_used(newnode, list);
 	return newnode;
 }

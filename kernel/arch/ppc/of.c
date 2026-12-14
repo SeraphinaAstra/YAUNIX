@@ -103,3 +103,18 @@ void of_quiesce(void)
 
     of_call("quiesce", 0, 0, a);
 }
+
+void of_hex(uint32_t v)
+{
+    of_puts("0x");
+    for (int i = 28; i >= 0; i -= 4)
+        of_putc("0123456789abcdef"[(v >> i) & 15]);
+}
+
+void *of_claim(uint32_t size, uint32_t align)
+{
+    uint32_t a[4] = { 0, size, align };
+    int r = of_call("claim", 3, 1, a);
+
+    return r == -1 ? 0 : (void *)(uintptr_t)r;
+}

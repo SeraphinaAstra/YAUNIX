@@ -1,6 +1,9 @@
 /* YAUNIX PowerPC bring-up: a tiny prompt running on Open Firmware I/O. */
 #include "of.h"
 #include "trap.h"
+#include "kheap.h"
+
+#define HEAP_SIZE (8u << 20)
 
 void mmu_takeover(uint32_t fb_batu, uint32_t fb_batl);
 
@@ -34,12 +37,36 @@ static int streq(const char *a, const char *b)
     return *a == *b;
 }
 
+/* Allocate, free and reuse, then fill the heap to make sure it fails cleanly. */
+static void memtest(void)
+{
+    char *a = kmalloc(100), *b = kmalloc(200), *c;
+    static void *blocks[16];
+    int n = 0;
+
+    of_puts("a "); of_hex((uintptr_t)a);
+    of_puts("  b "); of_hex((uintptr_t)b);
+    kfree(a);
+    c = kmalloc(100);
+    of_puts(c == a ? "\nfreed block reused: ok\n" : "\nfreed block reused: FAIL\n");
+    of_puts(kfree(c + 1) ? "bad free rejected: ok\n" : "bad free rejected: FAIL\n");
+    kfree(b);
+    kfree(c);
+    while (n < 16 && (blocks[n] = kmalloc(1u << 20)))
+        n++;
+    of_puts("1M blocks before full: "); of_hex(n); of_putc('\n');
+    while (n)
+        kfree(blocks[--n]);
+}
+
 static void run(const char *cmd)
 {
     if (streq(cmd, "help"))
-        of_puts("help  ver  takeover  exit\n");
+        of_puts("help  ver  mem  takeover  exit\n");
     else if (streq(cmd, "ver"))
         of_puts("YAUNIX ppc32, milestone 1\n");
+    else if (streq(cmd, "mem"))
+        memtest();
     else if (streq(cmd, "takeover"))
         takeover();
     else if (streq(cmd, "exit"))
@@ -55,7 +82,10 @@ void kmain(of_entry_t entry)
     int c;
 
     of_init(entry);
-    of_puts("\nYAUNIX booting on PowerPC\n# ");
+    of_puts("\nYAUNIX booting on PowerPC\n");
+    if (kheap_init(of_claim(HEAP_SIZE, 0x1000), HEAP_SIZE))
+        of_puts("no memory for the kernel heap\n");
+    of_puts("# ");
     for (;;) {
         c = of_getc();
         if (c < 0)
