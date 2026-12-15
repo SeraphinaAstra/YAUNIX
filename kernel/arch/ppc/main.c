@@ -19,7 +19,7 @@ static void map_mmio(uint32_t addr)
 }
 
 /* Leave Open Firmware behind and carry on with our own screen and keyboard. */
-static void takeover(void)
+static void takeover(int quiesce)
 {
     static int done;
     struct fbinfo fb;
@@ -37,7 +37,8 @@ static void takeover(void)
     n = of_find_ohci(usb, 4);
     hz = of_timebase_hz();
     of_puts("taking over\n");
-    of_quiesce();
+    if (quiesce)             /* off by default: it may power the USB controller down */
+        of_quiesce();
     mmu_takeover((fb.addr & 0xf0000000) | 0x1ffe, (fb.addr & 0xf0000000) | 0x2a);
     fb_init(&fb);
     trap_install();
@@ -113,7 +114,9 @@ static void run(const char *cmd)
     else if (streq(cmd, "mem"))
         memtest();
     else if (streq(cmd, "takeover"))
-        takeover();
+        takeover(0);
+    else if (streq(cmd, "takeover quiesce"))
+        takeover(1);
     else if (streq(cmd, "crash"))
         __asm__ volatile("trap");
     else if (streq(cmd, "exit"))

@@ -64,6 +64,7 @@ At the YAUNIX prompt:
 | `cat /path` | Print a file |
 | `mem` | Test the kernel heap |
 | `takeover` | Leave Open Firmware; the prompt continues on our own drivers |
+| `takeover quiesce` | Same, but first asks firmware to shut devices down (this crashed USB on an eMac) |
 | `crash` | Deliberate trap (after `takeover`, shows our crash dump) |
 | `exit` | Return to Open Firmware |
 

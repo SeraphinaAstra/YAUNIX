@@ -292,6 +292,7 @@ int usb_init(const uint32_t *bases, int count, uint32_t timebase_hz)
 
         h->reg = (volatile uint32_t *)(uintptr_t)bases[i];
         of_puts("usb: controller at "); of_hex(bases[i]); of_putc('\n');
+        of_puts("usb: OHCI revision "); of_hex(rd(h, REVISION)); of_putc('\n');
         start(h, &hccas[nhc]);
         nhc++;
     }

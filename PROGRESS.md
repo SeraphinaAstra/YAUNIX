@@ -10,7 +10,7 @@ Last updated: 2026-12-14
 | `takeover`: own BATs, framebuffer text, exception dump | works | works (8-bit framebuffer) |
 | `mem`: kernel heap test | works | works |
 | `ls`, `cat`: RAM filesystem on yanix's VFS | works | works |
-| Prompt after `takeover` with our own USB keyboard driver | works (also behind a hub) | **not tested** |
+| Prompt after `takeover` with our own USB keyboard driver | works (also behind a hub) | **fails**: machine check on the first controller register read (address 0x80081000), after `of_quiesce`. Retesting without it. |
 
 ## Log
 
