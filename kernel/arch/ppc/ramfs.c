@@ -52,6 +52,17 @@ int ramfs_init(void)
 
 static vfs_node_t *lookup(const char *path)
 {
+    char abs[64];
+    unsigned i = 0;
+
+    /* there is no working directory yet: everything is relative to / */
+    if (path[0] != '/')
+        abs[i++] = '/';
+    while (*path && i < sizeof abs - 1)
+        abs[i++] = *path++;
+    abs[i] = 0;
+    path = abs;
+
     vfs_node_t *n = vfs_find_path(path);
 
     if (!n) {

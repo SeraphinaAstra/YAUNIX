@@ -60,8 +60,8 @@ At the YAUNIX prompt:
 |---|---|
 | `help` | List commands |
 | `ver` | Version |
-| `ls [/path]` | List a directory |
-| `cat /path` | Print a file |
+| `ls [path]` | List a directory (paths are relative to `/`) |
+| `cat path` | Print a file |
 | `mem` | Test the kernel heap |
 | `takeover` | Leave Open Firmware; the prompt continues on our own drivers |
 | `takeover quiesce` | Same, but first asks firmware to shut devices down (this crashed USB on an eMac) |

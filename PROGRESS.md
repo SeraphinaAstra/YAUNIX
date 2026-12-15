@@ -10,7 +10,7 @@ Last updated: 2026-12-14
 | `takeover`: own BATs, framebuffer text, exception dump | works | works (8-bit framebuffer) |
 | `mem`: kernel heap test | works | works |
 | `ls`, `cat`: RAM filesystem on yanix's VFS | works | works |
-| Prompt after `takeover` with our own USB keyboard driver | works (also behind a hub) | **fails**: machine check on the first controller register read (address 0x80081000), after `of_quiesce`. Retesting without it. |
+| Prompt after `takeover` with our own USB keyboard driver | works (also behind a hub) | works (keyboard behind a 3-port hub on the controller at 0x80081000) |
 
 ## Log
 
@@ -24,6 +24,11 @@ Last updated: 2026-12-14
 
 - **Milestone 5:** polled OHCI and USB keyboard driver; the prompt keeps working
   after `takeover`.
+
+- **Real-hardware note:** `takeover` used to ask firmware to quiesce its devices
+  first. On the eMac that left the USB controller unresponsive (machine check on
+  its first register read). Skipping the call fixed it; `takeover quiesce` keeps
+  the old behaviour for comparison.
 
 ## Porting state of yanix
 

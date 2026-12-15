@@ -105,12 +105,12 @@ static void run(const char *cmd)
         of_puts("YAUNIX ppc32, milestone 1\n");
     else if (streq(cmd, "ls"))
         ramfs_ls("/");
-    else if (starts(cmd, "ls /"))
+    else if (starts(cmd, "ls "))
         ramfs_ls(cmd + 3);
-    else if (starts(cmd, "cat /"))
+    else if (starts(cmd, "cat "))
         ramfs_cat(cmd + 4);
     else if (starts(cmd, "cat"))
-        of_puts("usage: cat /path\n");
+        of_puts("usage: cat path\n");
     else if (streq(cmd, "mem"))
         memtest();
     else if (streq(cmd, "takeover"))
