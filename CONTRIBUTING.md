@@ -84,5 +84,6 @@ powers off.
 
 - `make` with no new warnings, and try it in QEMU.
 - Say what you tested it on. QEMU passing does not mean real hardware works.
-- Update [PROGRESS.md](PROGRESS.md) and [TODO.md](TODO.md).
+- Update [PROGRESS.md](PROGRESS.md), [TODO.md](TODO.md) and, if the plan changed,
+  [ROADMAP.md](ROADMAP.md).
 - List the files you changed.

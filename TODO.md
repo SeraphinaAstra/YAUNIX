@@ -1,42 +1,28 @@
 # TODO
 
+The full plan is in [ROADMAP.md](ROADMAP.md). This file is the short list.
+
 ## Next
 
-- [ ] Writable RAM filesystem and file descriptors
-- [ ] Real `printk` formatting
-- [ ] Read the memory map from the device tree; page allocator
-- [ ] Timer (decrementer) interrupt
+- [ ] Real `printk` formatting and `panic` with a backtrace
+- [ ] Own kernel headers, so the kernel no longer needs `sysroot/`
+- [ ] One top-level PowerPC Makefile
+- [ ] Copy the device tree; read the memory map
+- [ ] Physical page allocator
 
 ## Then
 
-- [ ] Page tables and segment registers
-- [ ] Context switching, scheduler, system calls, user mode
-- [ ] ELF loader for big-endian PowerPC
-- [x] USB (OHCI) keyboard
-- [ ] Key repeat, hot-plug, console scrolling
-- [ ] Disk (ATA) and ext2, with byte swapping
-- [ ] Network
+- [ ] Hashed page table and higher-half kernel
+- [ ] Full exception entry, decrementer tick, interrupt controller
+- [ ] Context switch and scheduler
 
-## Self-hosting
+## Can start early, on the PC
 
-- [ ] Test PCC's PowerPC backend: structs, varargs, function pointers, floats
-- [ ] Fork PCC and fix what fails
-- [ ] Choose an assembler and linker that can run on YAUNIX
-- [ ] Build userland, then the kernel, with PCC, on the eMac
+- [ ] A PowerPC skeleton for mlibc, using its m68k port as the model
+- [ ] Test PCC's PowerPC backend in cross mode
 
-## Recovery
+## Fix when touched
 
-- [ ] Rescue shell and tools in a RAM disk inside the kernel image
-- [ ] Keep a known-good kernel bootable from Open Firmware
-
-## Cleanup
-
-- [ ] Remove x86 code as PowerPC replaces it
-- [ ] Scroll the console
-
-## Inherited from yanix
-
-- [ ] Rework threading (each thread needs its own stack)
-- [ ] Paging does not guarantee contiguous physical memory for page tables
-- [ ] Rename vector "copy" to "duplicate"
-- [ ] Rewrite or finish the ext2 driver
+- [ ] `vfs_open` allocation size (see [docs/YANIX.md](docs/YANIX.md))
+- [ ] Console scrolling
+- [ ] USB key repeat and hot-plug

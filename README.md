@@ -1,26 +1,29 @@
 # YAUNIX
 
-A small Unix-like, POSIX-ish operating system for PowerPC Macs, developed on an
-eMac G4. YAUNIX is a fork of [yanix](https://github.com/RobbeDGreef/yanix) by
-Robbe De Greef ("Yet Another uNIX clone"), taken in its own direction.
+A UNIX for PowerPC Macs, developed on an eMac G4. YAUNIX began as a fork of
+[yanix](https://github.com/RobbeDGreef/yanix) by Robbe De Greef and is now
+heading its own way.
 
 ## Goals
 
-- **PowerPC only.** The target is the eMac G4 (PowerMac4,4) with Apple Open Firmware.
-- **Good for bootstrapping.** Enough system and tools to build more software from.
-- **Modifiable from the inside.** Eventually YAUNIX rebuilds itself on the machine,
-  using a fork of [PCC](https://github.com/PortableCC/pcc).
-- **Easy to recover.** A broken change should never leave you stuck.
-- **Small**, and mostly a terminal.
+- **A real UNIX:** protected processes, preemption, signals, job control,
+  users and permissions, a POSIX userland.
+- **mlibc** as the C library and **mksh** as the shell.
+- **Self-hosting:** PCC, then TCC, then GCC 4.7, then modern GCC, until the
+  whole system rebuilds itself on the machine.
+- **PowerPC only**, targeting the eMac G4 (PowerMac4,4).
+- **Easy to recover:** a broken change should never leave you stuck.
 
 ## Where it is
 
-It netboots, gives you a tiny prompt with `ls` and `cat` over built-in files, and can take the MMU, screen and keyboard over from
-Open Firmware. It is **not** a usable OS yet: no disk filesystem, processes, user
-programs, or writable files.
+It netboots, gives a small in-kernel prompt with `ls` and `cat` over built-in
+files, and can take the MMU, screen and keyboard over from Open Firmware. It is
+**not** a usable OS yet: no processes, user programs, disk or writable files.
 
-- [PROGRESS.md](PROGRESS.md): what works, and where it has been tested
+- [ROADMAP.md](ROADMAP.md): the full plan
 - [TODO.md](TODO.md): what comes next
+- [PROGRESS.md](PROGRESS.md): what works, and where it was tested
+- [docs/YANIX.md](docs/YANIX.md): what we reuse from yanix
 - [CONTRIBUTING.md](CONTRIBUTING.md): toolchain, building, running on an eMac
 
 ## Quick start
@@ -35,9 +38,9 @@ make run        # QEMU; Ctrl-A then X quits
 
 | Path | Contents |
 |---|---|
-| `kernel/arch/ppc/` | The PowerPC port. This is what currently builds. |
-| `kernel/mm/`, `kernel/fs/`, `kernel/proc/`, ... | yanix code, being ported piece by piece |
-| `kernel/arch/i386/`, `bootloader/`, top-level `Makefile` | Upstream x86 code, to be removed as it is replaced |
+| `kernel/arch/ppc/` | The PowerPC port. This is what builds. |
+| `kernel/mm/`, `kernel/fs/`, `kernel/proc/`, ... | yanix code, mostly not built |
+| `kernel/arch/i386/`, `bootloader/`, top-level `Makefile` | Upstream x86 code, to be removed |
 
 ## Credits and licence
 
