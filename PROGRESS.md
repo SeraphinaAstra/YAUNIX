@@ -10,7 +10,7 @@ Last updated: 2026-12-14
 | `takeover`: own BATs, framebuffer text, exception dump | works | works (8-bit framebuffer) |
 | `mem`: kernel heap test | works | works |
 | `ls`, `cat`: RAM filesystem on yanix's VFS | works | works |
-| Prompt after `takeover` with our own USB keyboard driver | works (also behind a hub) | works (keyboard behind a 3-port hub on the controller at 0x80081000) |
+| Prompt after `takeover` with our own USB keyboard driver | works (also behind a hub) | works (Apple aluminium keyboard, whose built-in hub shows 3 ports, on the controller at 0x80081000) |
 
 ## Log
 
@@ -49,6 +49,6 @@ PowerPC backend has not been tested.
 
 - Assumes virtual == physical for the kernel and framebuffer.
 - Only the first 256 MB of RAM is mapped.
-- USB: keyboards only, no hot-plug, no key repeat, US layout.
+- USB: keyboards only (a mouse on the same machine is ignored), no hot-plug, no key repeat, US layout.
 - The console clears the screen when full instead of scrolling.
 - Booting the ELF from a CD image in QEMU's OpenBIOS does not work.
