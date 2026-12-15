@@ -1,6 +1,7 @@
 /* Exception vectors and the crash dump. */
 #include <stdint.h>
-#include "fb.h"
+#include "panic.h"
+#include "printk.h"
 #include "trap.h"
 
 void exc_common(void);
@@ -24,25 +25,24 @@ void trap_install(void)
     __asm__ volatile("sync; isync");
 }
 
-static void field(const char *name, uint32_t v)
-{
-    fb_puts(name);
-    fb_hex(v);
-    fb_puts("\n");
-}
-
 void exception_report(uint32_t vec, uint32_t pc, uint32_t msr, uint32_t dar,
                       uint32_t dsisr, uint32_t lr, uint32_t sp)
 {
-    fb_puts("\n*** EXCEPTION ***\n");
-    field("vector ", vec);
-    field("pc     ", pc);
-    field("msr    ", msr);
-    field("lr     ", lr);
-    field("sp     ", sp);
-    field("dar    ", dar);
-    field("dsisr  ", dsisr);
-    fb_puts("halted. hold the power button.\n");
+    static int reporting;
+
+    if (reporting++)             /* a fault while reporting: stop quietly */
+        for (;;)
+            ;
+    printk("<0>\n*** EXCEPTION 0x%x ***\n", vec);
+    printk("<0>pc %08x  msr %08x  lr %08x\n", pc, msr, lr);
+    printk("<0>sp %08x  dar %08x  dsisr %08x\n", sp, dar, dsisr);
+    printk("<0>at:\n");
+    print_address(pc);
+    printk("<0>lr:\n");
+    print_address(lr);
+    printk("<0>callers:\n");
+    backtrace(sp);
+    printk("<0>halted. hold the power button.\n");
     for (;;)
         ;
 }

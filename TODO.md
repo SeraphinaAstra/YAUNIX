@@ -4,7 +4,6 @@ The full plan is in [ROADMAP.md](ROADMAP.md). This file is the short list.
 
 ## Next
 
-- [ ] Real `printk` formatting and `panic` with a backtrace
 - [ ] Own kernel headers, so the kernel no longer needs `sysroot/`
 - [ ] One top-level PowerPC Makefile
 - [ ] Copy the device tree; read the memory map

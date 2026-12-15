@@ -46,10 +46,10 @@ works, and [docs/YANIX.md](docs/YANIX.md) for what we reuse from yanix.
 Done: Open Firmware boot, BAT takeover, framebuffer text, crash dump, heap,
 read-only RAM filesystem, polled OHCI USB keyboard.
 
-- [ ] `printk` with real formatting, log levels and a ring buffer
+- [x] `printk` with real formatting, log levels and a ring buffer
 - [ ] Serial or network debug output (the eMac has no easy serial port)
-- [ ] `panic`, `assert`, stack backtrace with symbol names
-- [ ] Kernel test command that runs self-tests
+- [x] `panic`, `assert`, stack backtrace with symbol names
+- [x] Kernel test command that runs self-tests
 - [ ] One top-level Makefile for PowerPC; remove the x86 build
 - [ ] Our own freestanding kernel headers; drop the newlib sysroot
 

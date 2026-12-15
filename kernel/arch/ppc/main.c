@@ -4,6 +4,8 @@
 #include "kheap.h"
 #include "ramfs.h"
 #include "usb.h"
+#include "panic.h"
+#include "printk.h"
 
 #define HEAP_SIZE (8u << 20)
 
@@ -100,7 +102,7 @@ static int starts(const char *s, const char *prefix)
 static void run(const char *cmd)
 {
     if (streq(cmd, "help"))
-        of_puts("help  ver  ls  cat  mem  takeover  crash  exit\n");
+        of_puts("help  ver  ls  cat  mem  dmesg  test  takeover  crash  panic  exit\n");
     else if (streq(cmd, "ver"))
         of_puts("YAUNIX ppc32, milestone 1\n");
     else if (streq(cmd, "ls"))
@@ -113,6 +115,12 @@ static void run(const char *cmd)
         of_puts("usage: cat path\n");
     else if (streq(cmd, "mem"))
         memtest();
+    else if (streq(cmd, "dmesg"))
+        dmesg();
+    else if (streq(cmd, "test"))
+        printk_selftest();
+    else if (streq(cmd, "panic"))
+        panic("requested from the prompt");
     else if (streq(cmd, "takeover"))
         takeover(0);
     else if (streq(cmd, "takeover quiesce"))
@@ -132,7 +140,7 @@ void kmain(of_entry_t entry)
     int c;
 
     of_init(entry);
-    of_puts("\nYAUNIX booting on PowerPC\n");
+    printk("\nYAUNIX booting on PowerPC\n");
     if (kheap_init(of_claim(HEAP_SIZE, 0x1000), HEAP_SIZE))
         of_puts("no memory for the kernel heap\n");
     else if (ramfs_init())

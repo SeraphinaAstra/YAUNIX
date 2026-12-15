@@ -2,7 +2,7 @@
 
 ## Toolchain
 
-No cross GCC is needed. You need `clang`, `ld.lld`, `make`, and
+No cross GCC is needed. You need `clang`, `ld.lld`, `llvm-nm`, `make`, and
 `qemu-system-ppc`; for netbooting, `dnsmasq`. Known to work: clang/lld 23.1.5,
 QEMU 11.1.4, on Arch Linux.
 
@@ -63,6 +63,9 @@ At the YAUNIX prompt:
 | `ls [path]` | List a directory (paths are relative to `/`) |
 | `cat path` | Print a file |
 | `mem` | Test the kernel heap |
+| `dmesg` | Show the kernel message log |
+| `test` | Run the kernel self-tests |
+| `panic` | Deliberate panic with a backtrace |
 | `takeover` | Leave Open Firmware; the prompt continues on our own drivers |
 | `takeover quiesce` | Same, but first asks firmware to shut devices down (this crashed USB on an eMac) |
 | `crash` | Deliberate trap (after `takeover`, shows our crash dump) |

@@ -1,3 +1,5 @@
 *.o
 *.elf
 qemu.ld
+ksyms*.S
+ksyms.tmp

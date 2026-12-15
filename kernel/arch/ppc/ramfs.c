@@ -111,12 +111,6 @@ void ramfs_cat(const char *path)
 }
 
 /* What vfs.c needs from parts of the kernel that are not ported yet. */
-int printk(const char *__restrict fmt, ...)
-{
-    of_puts(fmt);                 /* no formatting yet */
-    return 0;
-}
-
 /* Only reached for relative paths; the prompt always passes absolute ones. */
 task_t *get_current_task(void)
 {
