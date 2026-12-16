@@ -4,29 +4,36 @@ Checked 2026-12-15 against upstream commit `f20a34e`.
 
 ## How much is in the kernel today
 
-Code and read-only data in the linked PowerPC kernel (`.text` + `.rodata`,
-about 21 KB):
+Code and read-only data in the linked kernel (`.text` + `.rodata`, without the
+symbol table), measured 2026-12-16:
 
 | Source | Share |
 |---|---|
-| New YAUNIX code | about 72% |
-| yanix (`font.c`, `linkedlist.c`, `vfs.c`, `string.c`) | about 28% |
-| yanix without the font | about 19% |
+| New YAUNIX code | about 80% |
+| yanix (`font.c`, `linkedlist.c`, `vfs.c`, `string.c`) | about 20% |
+| yanix without the font | about 13% |
 
-By source lines the four yanix files (about 3,700) outnumber the new PowerPC
-code (about 1,200), but about 1,900 of them are font data and the linker drops
-most of `vfs.c`.
+## Where it lives
 
-Changes to yanix files so far: small fixes in `linkedlist.c`, `string.c` and
-`string.h`.
+| Built (under `kernel/`) | Upstream path |
+|---|---|
+| `drivers/font.c` | `kernel/drivers/video/font.c` |
+| `mm/linkedlist.c` | `kernel/mm/linkedlist.c` |
+| `fs/vfs.c` | `kernel/fs/vfs/vfs.c` |
+| `lib/string.c` | `kernel/libk/string/string.c` |
+
+Some yanix headers are also in `kernel/include/`. Everything else is under
+`reference/yanix/` with its upstream path. It is not built.
 
 ## C library
 
-yanix is built on newlib. YAUNIX is moving to mlibc. What is left of newlib in
-`sysroot/` is used **only for headers** by the PowerPC kernel: its `libc.a` is
-built for i386 and nothing links it. There is no PowerPC userland yet.
+yanix is built on newlib. YAUNIX is moving to mlibc. The i386 newlib `sysroot/`
+has been removed (it is still in the git history), and the kernel uses no libc.
+There is no PowerPC userland yet.
 
 ## Verdicts
+
+Paths below are upstream paths.
 
 yanix is an x86 hobby kernel. Reusing its ideas is often easy; reusing its code
 needs review every time. These verdicts come from reading the main files, not
@@ -63,12 +70,6 @@ every line.
 | `drivers/ata`, `ps2`, `cmos`, `video/vga`, `vesa`, `networking/` | Hardware the eMac does not have, or accesses differently |
 | `system/yash`, `shtools` | Replaced by mksh and our own utilities |
 | `apps/winserv`, `libs/` | Out of scope for now |
-
-## Known bugs in ported code
-
-- `vfs_open` (`vfs.c`, line 454) allocates `sizeof(file)`, the size of a
-  pointer, for a `struct file`. The kernel does not call it yet. Fix before it
-  does.
 
 ## Licence
 

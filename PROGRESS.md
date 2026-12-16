@@ -33,6 +33,8 @@ repository, unmodified; its PowerPC backend has not been tested.
 - **Milestone 7:** memory map from the firmware and a physical page allocator.
   Fixed a crash with more than 256 MB: the heap, claimed from the firmware,
   could land outside the mapped RAM. It is now part of the kernel image.
+- **Milestone 8:** source tree reorganised, newlib headers replaced by our own,
+  QEMU boot tests and CI. Not yet tried on the eMac.
 
 ## Real hardware notes
 
@@ -43,10 +45,10 @@ repository, unmodified; its PowerPC backend has not been tested.
 
 ## Code from yanix
 
-Linked into the kernel: `drivers/video/font.c`, `mm/linkedlist.c`,
-`fs/vfs/vfs.c`, `libk/string/string.c`. Unused functions are dropped at link
-time, so file descriptors, writing and ext2 are **not** ported. Details and
-verdicts are in [docs/YANIX.md](docs/YANIX.md).
+Built into the kernel: `drivers/font.c`, `mm/linkedlist.c`, `fs/vfs.c` and
+`lib/string.c`, plus some headers. Everything else from yanix is in
+`reference/yanix/` and is **not** ported, including file descriptors, writing
+and ext2. Details and verdicts are in [docs/YANIX.md](docs/YANIX.md).
 
 ## Known limits
 

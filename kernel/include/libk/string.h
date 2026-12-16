@@ -125,7 +125,7 @@ void hex_to_ascii_no_Ox(int integer, char *str);
  * @return     The location of the character (returns -1 when character is not
  * found)
  */
-int find(char *);
+int find(char *str, char character);
 
 /**
  * @brief      Displays given integer in decimal format

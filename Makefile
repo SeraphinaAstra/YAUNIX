@@ -1,145 +1,73 @@
-##
-## @defgroup   MAKEFILE Makefile
-##
-## @brief      This file implements the main os Makefile.
-##
-## @author     Robbe De Greef
-## @date       2019
-##
+# YAUNIX for 32-bit PowerPC. Everything built goes in build/.
+CC      := clang --target=powerpc-unknown-elf
+LD      := ld.lld
+NM      := llvm-nm
+QEMU    := qemu-system-ppc
+B       := build
 
-.PHONY = all run debug mount_ramdisk unmount_ramdisk clean
+CFLAGS  := -mcpu=7450 -mno-altivec -msoft-float -ffreestanding -nostdlibinc \
+           -ffunction-sections -fdata-sections -fno-pic -fno-stack-protector \
+           -fno-optimize-sibling-calls -O2 -Wall -Wextra \
+           -Ikernel/include -Ikernel/include/yaunix -Ikernel/arch/ppc -I$(B)
+LDFLAGS := -m elf32ppc -static --gc-sections
 
-KERNEL_ENTRY_POINT 	= 0x100000
-OUTPUT_NAME 		= os-image.bin
-RAMDISK_SIZE		= 384K
-ARCH 				= i386
-DISK_SIZE			= 250M
-DISKNAME 			= maindisk.iso
-LOOPD_ROOTFS		= /dev/loop6
-LOOPD_DISK			= /dev/loop5
-ROOTFS 				= ./rootfs
-USER 				= robbe 
+# Add new kernel files here.
+SRCS := arch/ppc/boot/start.S arch/ppc/boot/mmu.S arch/ppc/of.c arch/ppc/trap.c \
+        core/main.c core/printk.c core/panic.c \
+        mm/pmm.c mm/kheap.c mm/linkedlist.c \
+        fs/ramfs.c fs/vfs.c \
+        drivers/fb.c drivers/font.c drivers/usb.c \
+        lib/string.c
+OBJS := $(addprefix $(B)/,$(addsuffix .o,$(basename $(SRCS))))
 
-CC = $(PWD)/toolchain/bin/bin/i686-yanix-gcc
-LD = $(PWD)/toolchain/bin/bin/i686-yanix-ld
+all: $(B)/yaunix.elf $(B)/yaunix-qemu.elf
 
-GDB = gdb
-NASM = nasm
-QEMU = qemu-system-i386
-QEMU_DEBUG_FLAGS = -d guest_errors,cpu_reset
-QEMU_FLAGS = $(QEMU_DEBUG_FLAGS) -m 512M 
-QEMU_FLAGS += -device isa-debug-exit,iobase=0xf4,iosize=0x04 
-QEMU_FLAGS += -netdev user,id=u1,hostfwd=tcp::5555-:5454 -device rtl8139,netdev=u1
-QEMU_FLAGS += -object filter-dump,id=f1,netdev=u1,file=networkdump.dat 
-QEMU_FLAGS += -serial pipe:serial_output.out 
-QEMU_FLAGS += -no-reboot #-enable-kvm
-QEMU_FLAGS += -d int,cpu_reset -vga vmware
-# Kvm actually slow the os down on some parts (like the ata driver)
+$(B)/%.o: kernel/%.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
+$(B)/%.o: kernel/%.S
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
-all:
-	rm -rf kernel.bin kernel.elf
-	$(MAKE) install
+# Rewritten only when the commit changes, so `ver` is right without extra rebuilds.
+VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
+$(B)/version.h: FORCE
+	@mkdir -p $(@D)
+	@echo '#define YAUNIX_VERSION "$(VERSION)"' > $@.tmp
+	@cmp -s $@.tmp $@ || cp $@.tmp $@
+	@rm -f $@.tmp
+FORCE:
+$(B)/core/main.o: $(B)/version.h
 
-install: kernel.bin kernel.elf
-	cp kernel.bin rootfs/kernel
-	cp kernel.elf rootfs/kernel.elf
-	# sync up the disks
-	sync
-	
-	#$(MAKE) install_bootloader
+# Link once with an empty symbol table to learn the addresses, then again with
+# the real one. The table sits after the code, so the code does not move.
+KSYMS := kernel/arch/ppc/ksyms.sh
+LDS   := kernel/arch/ppc/linker.ld
+$(B)/ksyms-empty.S: $(KSYMS)
+	@mkdir -p $(@D)
+	sh $(KSYMS) < /dev/null > $@
+$(B)/ksyms.S: $(OBJS) $(B)/ksyms-empty.o $(LDS) $(KSYMS)
+	$(LD) $(LDFLAGS) -T $(LDS) $(OBJS) $(B)/ksyms-empty.o -o $(B)/ksyms.tmp
+	$(NM) -n $(B)/ksyms.tmp | sh $(KSYMS) > $@
+$(B)/ksyms-empty.o $(B)/ksyms.o: %.o: %.S
+	$(CC) $(CFLAGS) -c $< -o $@
 
-install_bootloader:
-	$(MAKE) -C ./bootloader/ BOOTDISK=$(PWD)/$(DISKNAME) PREFIX=$(PWD)/bootloader KERNEL_ENTRY=$(KERNEL_ENTRY_POINT)
+$(B)/yaunix.elf: $(OBJS) $(B)/ksyms.o $(LDS)
+	$(LD) $(LDFLAGS) -T $(LDS) $(OBJS) $(B)/ksyms.o -o $@
 
-bootloader:
-	# Building squat
-	$(MAKE) -C ./bootloader/ build BOOTDISK=$(PWD)/$(DISKNAME) PREFIX=$(PWD)/bootloader KERNEL_ENTRY=$(KERNEL_ENTRY_POINT)
+# QEMU's -kernel relocates by physical address, so give it load address 0.
+$(B)/qemu.ld: $(LDS)
+	@mkdir -p $(@D)
+	sed 's/\.text   : {/.text   : AT(0) {/' $< > $@
+$(B)/yaunix-qemu.elf: $(OBJS) $(B)/ksyms.o $(B)/qemu.ld
+	$(LD) $(LDFLAGS) -T $(B)/qemu.ld $(OBJS) $(B)/ksyms.o -o $@
 
-grub:
-	# Using grub for now, until i find the mental strength to rewrite the bootloader lol
-	sudo grub-install --root-directory=/home/robbe/Projects/yanix/rootfs --no-floppy --modules="normal part_msdos ext2 multiboot" /dev/loop5 --target=i386-pc
-
+run: $(B)/yaunix-qemu.elf
+	$(QEMU) -M mac99 -cpu g4 -m 256 -nographic -kernel $<
+test: all
+	python3 tests/boot_test.py
 clean:
-	rm -rf kernel.bin kernel.elf $(OUTPUT_NAME)
-	$(MAKE) -C ./kernel/ clean ARCH=$(ARCH) PREFIX=$(PWD) CC=$(CC) LD=$(LD) NASM=$(NASM) KERNEL_ENTRY_POINT=$(KERNEL_ENTRY_POINT)
-	$(MAKE) -C ./bootloader/ clean PREFIX=$(PWD)/bootloader
+	rm -rf $(B)
 
-run: kernel.bin maindisk.iso
-	@echo "Serial output: "
-	cat /dev/null > /tmp/qemu_dump.txt
-	cat serial_output.out &
-	$(QEMU) ${QEMU_FLAGS} -hda $(DISKNAME) > /tmp/qemu_dump.txt 2>&1
-
-debug: kernel.bin maindisk.iso kernel.elf
-	$(QEMU) -s ${QEMU_FLAGS} -hda $(DISKNAME) > /tmp/qemu_dump.txt 2>&1 &
-	$(GDB) -ex "target remote localhost:1234" -ex "symbol-file kernel.elf" -ex "watch *0xC00BF453" -ex "directory /home/robbe/Projects/yanix/kernel" -ex "set disassembly-flavor intel" -ex "c"
-
-#### Building ####
-
-rebuild_sysroot:
-	rm sysroot/usr -rf
-	sh tools/rebuild_sysroot.sh
-
-build_sysroot:
-	rm sysroot/usr -rf
-	sh tools/build_sysroot.sh
-
-kernel.bin:
-	$(info [INFO] Building kernel)
-	$(MAKE) -C ./kernel/ ARCH=$(ARCH) PREFIX=$(PWD) CC=$(CC) LD=$(LD) NASM=$(NASM) KERNEL_ENTRY_POINT=$(KERNEL_ENTRY_POINT)
-
-kernel.elf:
-	$(info [INFO] Building kernel elf image)
-	$(MAKE) -C ./kernel ARCH=$(ARCH) PREFIX=$(PWD) CC=$(CC) LD=$(LD) NASM=$(NASM) KERNEL_ENTRY_POINT=$(KERNEL_ENTRY_POINT) KERNEL_ELF=1
-
-ramdisk.iso:
-	fallocate -l $(RAMDISK_SIZE) ramdisk.iso
-	mkfs.ext2 ramdisk.iso
-
-$(DISKNAME):
-	fallocate -l $(DISK_SIZE) $(DISKNAME)
-	sh ./tools/create_part.sh $(DISKNAME)
-	losetup $(LOOPD_ROOTFS) $(DISKNAME) -o 1048576
-	mkfs.ext2 $(LOOPD_ROOTFS)
-	
-	mount $(LOOPD_ROOTFS) $(ROOTFS)
-	
-	mkdir $(ROOTFS)/bin
-	mkdir $(ROOTFS)/sbin
-	mkdir $(ROOTFS)/dev
-	mkdir $(ROOTFS)/etc
-
-	cp sysroot/usr $(ROOTFS)/usr -r
-
-	umount $(ROOTFS)
-	losetup -d $(LOOPD_ROOTFS)
-
-### misc
-
-mount_ramdisk: ramdisk.iso
-	mount -o loop ./ramdisk.iso ./initrd	
-
-unmount_ramdisk: ramdisk.iso
-	umount ./initrd
-
-mount_disk: $(DISKNAME)
-	losetup $(LOOPD_DISK) $(DISKNAME) 
-	losetup $(LOOPD_ROOTFS) $(DISKNAME) -o 1048576
-
-	mount $(LOOPD_ROOTFS) $(ROOTFS)
-
-unmount_disk:
-	umount rootfs
-
-	losetup -d $(LOOPD_ROOTFS)
-	losetup -d $(LOOPD_DISK)
-
-backup:
-	make clean
-	python3 tools/backup_os.py
-
-cloc:
-	cloc --exclude-dir=ports,rootfs,sysroot,sysroot_new,sysroot_old,toolchain,system,.vscode .
-
-check:
-	cppcheck --enable=all kernel -j 8 > /dev/null
+-include $(OBJS:.o=.d)
+.PHONY: all run test clean FORCE

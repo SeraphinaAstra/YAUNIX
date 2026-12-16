@@ -4,8 +4,6 @@ The full plan is in [ROADMAP.md](ROADMAP.md). This file is the short list.
 
 ## Next
 
-- [ ] Own kernel headers, so the kernel no longer needs `sysroot/`
-- [ ] One top-level PowerPC Makefile
 - [ ] Copy the device tree (the memory map is read already)
 
 ## Then
@@ -21,6 +19,5 @@ The full plan is in [ROADMAP.md](ROADMAP.md). This file is the short list.
 
 ## Fix when touched
 
-- [ ] `vfs_open` allocation size (see [docs/YANIX.md](docs/YANIX.md))
 - [ ] Console scrolling
 - [ ] USB key repeat and hot-plug

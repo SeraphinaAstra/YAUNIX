@@ -50,8 +50,9 @@ read-only RAM filesystem, polled OHCI USB keyboard.
 - [ ] Serial or network debug output (the eMac has no easy serial port)
 - [x] `panic`, `assert`, stack backtrace with symbol names
 - [x] Kernel test command that runs self-tests
-- [ ] One top-level Makefile for PowerPC; remove the x86 build
-- [ ] Our own freestanding kernel headers; drop the newlib sysroot
+- [x] One top-level Makefile for PowerPC; the x86 build is gone
+- [x] Our own freestanding kernel headers; the newlib sysroot is gone
+- [x] Automated QEMU boot tests and CI
 
 **Exit:** a clean build from the top, and a panic prints a readable backtrace.
 

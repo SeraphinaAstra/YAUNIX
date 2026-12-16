@@ -3,26 +3,32 @@
 ## Toolchain
 
 No cross GCC is needed. You need `clang`, `ld.lld`, `llvm-nm`, `make`, and
-`qemu-system-ppc`; for netbooting, `dnsmasq`. Known to work: clang/lld 23.1.5,
+`qemu-system-ppc`; for tests, Python 3 with `pexpect`; for netbooting, `dnsmasq`. Known to work: clang/lld 23.1.5,
 QEMU 11.1.4, on Arch Linux.
 
-## Build and run in QEMU
+## Build, run and test
+
+From the repository root:
 
 ```sh
-cd kernel/arch/ppc
-make            # builds yaunix.elf and yaunix-qemu.elf
+make            # builds into build/
 make run        # Ctrl-A then X quits
+make test       # boots in QEMU, before and after takeover
 make clean
 ```
 
-Boot `yaunix.elf` on real hardware. `yaunix-qemu.elf` is the same kernel with a
-load address of 0, because QEMU's `-kernel` relocates by physical address.
+Boot `build/yaunix.elf` on real hardware. `build/yaunix-qemu.elf` is the same
+kernel with a load address of 0, because QEMU's `-kernel` relocates by physical
+address.
 
-To test `takeover`, run QEMU with a display (drop `-nographic`):
+To use `takeover` by hand, run QEMU with a display:
 
 ```sh
-qemu-system-ppc -M mac99 -cpu g4 -m 256 -kernel yaunix-qemu.elf
+qemu-system-ppc -M mac99 -cpu g4 -m 256 -kernel build/yaunix-qemu.elf
 ```
+
+GitHub Actions builds and tests every push and keeps `yaunix.elf` as a download.
+Pushing a tag such as `v0.1` also publishes it as a release.
 
 ## Netboot on an eMac
 
@@ -38,7 +44,7 @@ Nothing is written to the Mac's disk.
 
    ```sh
    cd /path/to/yaunix
-   sudo dnsmasq -d -C /dev/null --port=0 --enable-tftp --tftp-root="$PWD/kernel/arch/ppc" --listen-address=10.42.0.1 --bind-interfaces
+   sudo dnsmasq -d -C /dev/null --port=0 --enable-tftp --tftp-root="$PWD/build" --listen-address=10.42.0.1 --bind-interfaces
    ```
 
 4. On the Mac, hold **Cmd+Option+O+F** at power-on (**Win+Alt+O+F** on a PC
@@ -79,13 +85,15 @@ powers off.
 - The CPU is 32-bit **big-endian**. Be careful with on-disk and on-wire formats.
 - Kernel code is built without floating point or AltiVec.
 - Open Firmware calls (`of_*`) are only valid before `takeover`.
-- To port a yanix file, add a rule for it in `kernel/arch/ppc/Makefile` using
-  `$(YINC)`. PowerPC replacements for x86 headers go in `kernel/arch/ppc/include/`.
+- To port a yanix file, move it from `reference/yanix/` into `kernel/`, add it to
+  `SRCS` in the top-level `Makefile`, and review it as new code.
+- The kernel has no libc and no host headers. Declarations live in
+  `kernel/include/`.
 - Formatting follows `.clang-format`.
 
 ## Before sending a change
 
-- `make` with no new warnings, and try it in QEMU.
+- `make` with no warnings, and `make test`.
 - Say what you tested it on. QEMU passing does not mean real hardware works.
 - Update [PROGRESS.md](PROGRESS.md), [TODO.md](TODO.md) and, if the plan changed,
   [ROADMAP.md](ROADMAP.md).

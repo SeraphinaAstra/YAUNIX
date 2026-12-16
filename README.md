@@ -29,18 +29,24 @@ files, and can take the MMU, screen and keyboard over from Open Firmware. It is
 ## Quick start
 
 ```sh
-cd kernel/arch/ppc
-make
-make run        # QEMU; Ctrl-A then X quits
+make          # builds build/yaunix.elf (hardware) and build/yaunix-qemu.elf
+make run      # QEMU; Ctrl-A then X quits
+make test     # boot tests in QEMU
 ```
 
 ## Source layout
 
 | Path | Contents |
 |---|---|
-| `kernel/arch/ppc/` | The PowerPC port. This is what builds. |
-| `kernel/mm/`, `kernel/fs/`, `kernel/proc/`, ... | yanix code, mostly not built |
-| `kernel/arch/i386/`, `bootloader/`, top-level `Makefile` | Upstream x86 code, to be removed |
+| `kernel/arch/ppc/` | Boot code, exceptions, Open Firmware, linker script |
+| `kernel/core/` | Entry and prompt, `printk`, `panic` |
+| `kernel/mm/` | Page allocator and kernel heap |
+| `kernel/fs/` | VFS and RAM filesystem |
+| `kernel/drivers/` | Framebuffer, font, USB keyboard |
+| `kernel/lib/`, `kernel/include/` | Kernel helpers and headers |
+| `tests/` | QEMU boot tests, also run by GitHub Actions |
+| `reference/yanix/` | yanix code that is not built, kept to port from |
+| `docs/` | Design notes |
 
 ## Credits and licence
 
