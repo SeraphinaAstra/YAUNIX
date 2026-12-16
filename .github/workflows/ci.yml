@@ -9,12 +9,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install tools
+        shell: bash          # gives pipefail
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld llvm qemu-system-ppc openbios-ppc python3-pexpect
+          # QEMU's package brings the Open Firmware it needs.
+          sudo apt-get install -y clang lld llvm qemu-system-ppc python3-pexpect 2>&1 |
+            tee apt.log || { grep '^E:' apt.log | sed 's/^/::error::/'; exit 1; }
 
       - name: Build
         run: make -j"$(nproc)"
