@@ -7,6 +7,7 @@
 #include "panic.h"
 #include "printk.h"
 #include "pmm.h"
+#include "version.h"
 
 #define HEAP_SIZE (4u << 20)
 
@@ -138,7 +139,7 @@ static void run(const char *cmd)
     if (streq(cmd, "help"))
         of_puts("help  ver  ls  cat  mem  dmesg  test  takeover  crash  panic  exit\n");
     else if (streq(cmd, "ver"))
-        of_puts("YAUNIX ppc32, milestone 1\n");
+        printk("YAUNIX ppc32, build " YAUNIX_VERSION "\n");
     else if (streq(cmd, "ls"))
         ramfs_ls("/");
     else if (starts(cmd, "ls "))

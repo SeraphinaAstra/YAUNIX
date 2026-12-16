@@ -12,7 +12,7 @@ Last updated: 2026-12-16. The plan is in [ROADMAP.md](ROADMAP.md).
 | `ls`, `cat`: RAM filesystem on yanix's VFS | works | works |
 | Prompt after `takeover` with our own USB keyboard driver | works (also behind a hub) | works (Apple aluminium keyboard, whose built-in hub shows 3 ports, on the controller at 0x80081000) |
 | `test`, `dmesg`, `panic`, `crash` with symbol backtraces | works, before and after `takeover` | `test` and `crash` work; `dmesg` and `panic` not yet tried |
-| Memory map and page allocator after `takeover` | works (256 and 768 MB) | not yet tried |
+| Memory map and page allocator after `takeover` | works (256 and 768 MB) | works (256 MB, 60395 free pages) |
 
 No userland, mlibc port or native compiler yet. PCC is cloned next to this
 repository, unmodified; its PowerPC backend has not been tested.

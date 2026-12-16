@@ -17,6 +17,14 @@ ksyms.S: $(OBJS) ksyms-empty.o linker.ld ksyms.sh
 	$(NM) -n ksyms.tmp | sh ksyms.sh > $@
 ksyms-empty.o ksyms.o: %.o: %.S
 	$(CC) $(CFLAGS) -c $< -o $@
+# Rewritten only when the commit changes, so `ver` is right without extra rebuilds.
+VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
+version.h: FORCE
+	@echo '#define YAUNIX_VERSION "$(VERSION)"' > version.tmp
+	@cmp -s version.tmp $@ || cp version.tmp $@
+	@rm -f version.tmp
+FORCE:
+main.o: version.h
 yaunix.elf: $(OBJS) ksyms.o linker.ld
 	$(LD) $(LDFLAGS) $(OBJS) ksyms.o -o $@
 $(OBJS): of.h fb.h trap.h kheap.h ramfs.h usb.h printk.h panic.h pmm.h
@@ -44,5 +52,5 @@ yaunix-qemu.elf: $(OBJS) ksyms.o qemu.ld
 run: yaunix-qemu.elf
 	qemu-system-ppc -M mac99 -cpu g4 -m 256 -nographic -kernel yaunix-qemu.elf
 clean:
-	rm -f $(OBJS) yaunix.elf yaunix-qemu.elf qemu.ld ksyms.S ksyms.o ksyms-empty.S ksyms-empty.o ksyms.tmp
+	rm -f $(OBJS) yaunix.elf yaunix-qemu.elf qemu.ld ksyms.S ksyms.o ksyms-empty.S ksyms-empty.o ksyms.tmp version.h
 .PHONY: all run clean

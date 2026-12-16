@@ -3,3 +3,4 @@
 qemu.ld
 ksyms*.S
 ksyms.tmp
+version.h
