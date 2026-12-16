@@ -3,7 +3,7 @@ CFLAGS  = -mcpu=7450 -mno-altivec -msoft-float -ffreestanding -ffunction-section
 LD      = ld.lld
 LDFLAGS = -m elf32ppc -static --gc-sections -T linker.ld
 OBJS    = boot/start.o boot/mmu.o of.o main.o fb.o trap.o font.o kheap.o linkedlist.o ramfs.o vfs.o string.o usb.o \
-          printk.o panic.o
+          printk.o panic.o pmm.o
 
 all: yaunix.elf yaunix-qemu.elf
 
@@ -19,7 +19,7 @@ ksyms-empty.o ksyms.o: %.o: %.S
 	$(CC) $(CFLAGS) -c $< -o $@
 yaunix.elf: $(OBJS) ksyms.o linker.ld
 	$(LD) $(LDFLAGS) $(OBJS) ksyms.o -o $@
-$(OBJS): of.h fb.h trap.h kheap.h ramfs.h usb.h printk.h panic.h
+$(OBJS): of.h fb.h trap.h kheap.h ramfs.h usb.h printk.h panic.h pmm.h
 # yanix code is built against its own headers and vendored newlib ones
 YINC = -nostdlibinc -Iinclude -I../../include -isystem ../../../sysroot/usr/include -I../../../external -I../..
 ramfs.o: ramfs.c

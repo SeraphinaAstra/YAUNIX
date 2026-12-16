@@ -125,14 +125,6 @@ void of_hex(uint32_t v)
         of_putc("0123456789abcdef"[(v >> i) & 15]);
 }
 
-void *of_claim(uint32_t size, uint32_t align)
-{
-    uint32_t a[4] = { 0, size, align };
-    int r = of_call("claim", 3, 1, a);
-
-    return r == -1 ? 0 : (void *)(uintptr_t)r;
-}
-
 void of_redirect(void (*put)(char), int (*get)(void))
 {
     own_put = put;
@@ -189,4 +181,27 @@ uint32_t of_timebase_hz(void)
                 break;
     }
     return hz ? hz : 33000000;
+}
+
+int of_memory(struct memregion *r, int max)
+{
+    uint32_t root[1] = { (uint32_t)"/" }, mem[1] = { (uint32_t)"/memory" };
+    uint32_t cells[2 * 16], ac = 1, sc = 1;
+    int top = of_call("finddevice", 1, 1, root);
+    int node = of_call("finddevice", 1, 1, mem), n = 0;
+
+    prop(top, "#address-cells", &ac);
+    prop(top, "#size-cells", &sc);
+    if (node == -1 || ac != 1 || sc != 1)
+        return 0;
+
+    uint32_t a[4] = { node, (uint32_t)"reg", (uint32_t)cells, sizeof cells };
+    int len = of_call("getprop", 4, 1, a);
+
+    if (len > (int)sizeof cells)
+        len = sizeof cells;
+    for (int i = 0; i + 2 <= len / 4 && n < max; i += 2)
+        if (cells[i + 1])                /* empty slots have size 0 */
+            r[n].base = cells[i], r[n++].size = cells[i + 1];
+    return n;
 }

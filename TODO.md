@@ -6,8 +6,7 @@ The full plan is in [ROADMAP.md](ROADMAP.md). This file is the short list.
 
 - [ ] Own kernel headers, so the kernel no longer needs `sysroot/`
 - [ ] One top-level PowerPC Makefile
-- [ ] Copy the device tree; read the memory map
-- [ ] Physical page allocator
+- [ ] Copy the device tree (the memory map is read already)
 
 ## Then
 

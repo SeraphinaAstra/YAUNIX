@@ -60,7 +60,7 @@ read-only RAM filesystem, polled OHCI USB keyboard.
 - [ ] Copy the Open Firmware device tree into our own structure before takeover
 - [ ] Memory map from the device tree, including reserved regions; use all RAM
       (only the first 256 MB is mapped today)
-- [ ] Physical page allocator
+- [x] Physical page allocator (RAM below 256 MB only, until paging)
 - [ ] Higher-half kernel, separate from the load address
 - [ ] Hashed page table, DSI and ISI handlers, map, unmap, protect
 - [ ] Segment registers and address-space IDs

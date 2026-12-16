@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "fb.h"
+#include "pmm.h"
 
 typedef int (*of_entry_t)(void *);
 
@@ -16,8 +17,8 @@ uint32_t of_timebase_hz(void);
 /* After takeover: send of_putc/of_getc to our own drivers instead. */
 void of_redirect(void (*put)(char), int (*get)(void));
 void of_hex(uint32_t v);
-void *of_claim(uint32_t size, uint32_t align);   /* NULL on failure */
 int  of_framebuffer(struct fbinfo *fb);   /* 0 on success */
 void of_quiesce(void);
+int  of_memory(struct memregion *r, int max);   /* physical RAM; returns count */
 
 #endif

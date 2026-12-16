@@ -6,10 +6,41 @@
 #include "usb.h"
 #include "panic.h"
 #include "printk.h"
+#include "pmm.h"
 
-#define HEAP_SIZE (8u << 20)
+#define HEAP_SIZE (4u << 20)
+
+/* Part of the kernel image, so it is mapped after takeover. Memory claimed from
+ * the firmware can land above the 256M that we map. */
+static char heap_area[HEAP_SIZE] __attribute__((aligned(4096)));
 
 void mmu_takeover(uint32_t fb_batu, uint32_t fb_batl);
+extern char _end[];
+
+static struct memregion ram[8];
+static int nram;
+
+/* Once the firmware is gone its free memory is ours. Keep back low memory
+ * (exception vectors and the kernel image, which holds the heap). */
+static void memory_init(void)
+{
+    struct memregion keep = { 0, (uintptr_t)_end };
+
+    pmm_init(ram, nram, &keep, 1);
+}
+
+static void memory_report(void)
+{
+    for (int i = 0; i < nram; i++)
+        printk("ram at %08x, %u MB\n", ram[i].base, ram[i].size >> 20);
+    if (!nram)
+        printk("no memory map from the firmware\n");
+    if (pmm_ready())
+        printk("%u free pages (%u MB), using RAM below %u MB\n",
+               pmm_free_pages(), pmm_free_pages() >> 8, PMM_LIMIT >> 20);
+    else
+        printk("page allocator starts at takeover\n");
+}
 
 /* Map the 256M segment holding the USB registers, uncached and guarded. */
 static void map_mmio(uint32_t addr)
@@ -38,6 +69,7 @@ static void takeover(int quiesce)
     }
     n = of_find_ohci(usb, 4);
     hz = of_timebase_hz();
+    nram = of_memory(ram, 8);
     of_puts("taking over\n");
     if (quiesce)             /* off by default: it may power the USB controller down */
         of_quiesce();
@@ -47,6 +79,8 @@ static void takeover(int quiesce)
     of_redirect(fb_putc, usb_getc);
     done = 1;
     of_puts("YAUNIX owns the MMU and the screen.\n");
+    memory_init();
+    memory_report();
 
     /* One MMIO segment besides the framebuffer's: enough for Apple's layout. */
     uint32_t seg = 0;
@@ -114,11 +148,11 @@ static void run(const char *cmd)
     else if (starts(cmd, "cat"))
         of_puts("usage: cat path\n");
     else if (streq(cmd, "mem"))
-        memtest();
+        memtest(), memory_report();
     else if (streq(cmd, "dmesg"))
         dmesg();
     else if (streq(cmd, "test"))
-        printk_selftest();
+        printk_selftest(), pmm_selftest();
     else if (streq(cmd, "panic"))
         panic("requested from the prompt");
     else if (streq(cmd, "takeover"))
@@ -141,7 +175,8 @@ void kmain(of_entry_t entry)
 
     of_init(entry);
     printk("\nYAUNIX booting on PowerPC\n");
-    if (kheap_init(of_claim(HEAP_SIZE, 0x1000), HEAP_SIZE))
+    nram = of_memory(ram, 8);
+    if (kheap_init(heap_area, HEAP_SIZE))
         of_puts("no memory for the kernel heap\n");
     else if (ramfs_init())
         of_puts("no memory for the RAM filesystem\n");
