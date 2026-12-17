@@ -14,7 +14,7 @@ The full plan is in [ROADMAP.md](ROADMAP.md). This file is the short list.
 
 ## Can start early, on the PC
 
-- [ ] A PowerPC skeleton for mlibc, using its m68k port as the model
+- [ ] mlibc port: threads and signals tests, then a pull request
 - [ ] Test PCC's PowerPC backend in cross mode
 
 ## Fix when touched

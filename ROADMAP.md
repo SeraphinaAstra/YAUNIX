@@ -126,12 +126,14 @@ read-only RAM filesystem, polled OHCI USB keyboard.
 
 ## Phase 6: mlibc
 
-YAUNIX replaces the newlib that yanix was built on with mlibc. mlibc lists
-x86-64, AArch64, RISC-V, IA-32, m68k and LoongArch64, so we add 32-bit PowerPC.
-Its m68k port is a close model (also 32-bit and big-endian).
+YAUNIX replaces the newlib that yanix was built on with mlibc. The PowerPC port
+starts from electrorb's GameCube port, kept in a separate mlibc fork and meant
+to go upstream. It is rebased on current mlibc and passes basic static and
+dynamic tests under `qemu-ppc`.
 
-- [ ] PowerPC architecture code in mlibc: startup, syscall entry, TLS, setjmp,
-      `ucontext`, atomics, floating-point environment
+- [x] PowerPC startup, TLS, setjmp, atomics, floating point environment, loader
+- [ ] Threads, signals and `ucontext` tested; AltiVec state
+- [ ] Upstream pull request
 - [ ] `sysdeps/yaunix` and `abis/yaunix`
 - [ ] Meson cross file for clang and `lld`; compiler-rt builtins for `powerpc`
       and the C++ headers mlibc needs
