@@ -127,13 +127,16 @@ read-only RAM filesystem, polled OHCI USB keyboard.
 ## Phase 6: mlibc
 
 YAUNIX replaces the newlib that yanix was built on with mlibc. The PowerPC port
-starts from electrorb's GameCube port, kept in a separate mlibc fork and meant
-to go upstream. It is rebased on current mlibc and passes basic static and
-dynamic tests under `qemu-ppc`.
+starts from electrorb's GameCube port, kept in a separate mlibc fork and sent
+upstream as [managarm/mlibc#2025](https://github.com/managarm/mlibc/pull/2025). It is rebased on current mlibc and passes
+the upstream test suite under `qemu-ppc` (static, dynamic, threads, signals,
+`dlopen`). It targets baseline PowerPC: no AltiVec, and `long double` is 64-bit.
 
 - [x] PowerPC startup, TLS, setjmp, atomics, floating point environment, loader
-- [ ] Threads, signals and `ucontext` tested; AltiVec state
-- [ ] Upstream pull request
+- [x] Threads and signals tested. `ucontext` is not implemented (it is an abort
+      stub on every mlibc architecture). No AltiVec, by design
+- [x] Upstream pull request opened; waiting for review. Until it is merged,
+      build against the fork's `ppc-upstream` branch
 - [ ] `sysdeps/yaunix` and `abis/yaunix`
 - [ ] Meson cross file for clang and `lld`; compiler-rt builtins for `powerpc`
       and the C++ headers mlibc needs

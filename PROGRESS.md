@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-16. The plan is in [ROADMAP.md](ROADMAP.md).
+Last updated: 2026-12-20. The plan is in [ROADMAP.md](ROADMAP.md).
 
 ## Status
 
@@ -14,8 +14,10 @@ Last updated: 2026-12-16. The plan is in [ROADMAP.md](ROADMAP.md).
 | `test`, `dmesg`, `panic`, `crash` with symbol backtraces | works, before and after `takeover` | `test` and `crash` work; `dmesg` and `panic` not yet tried |
 | Memory map and page allocator after `takeover` | works (256 and 768 MB) | works (256 MB, 60395 free pages) |
 
-No userland, mlibc port or native compiler yet. PCC is cloned next to this
-repository, unmodified; its PowerPC backend has not been tested.
+No userland or native compiler yet. A PowerPC port of mlibc exists and is under
+review upstream ([managarm/mlibc#2025](https://github.com/managarm/mlibc/pull/2025)); the kernel does not use it yet.
+PCC is cloned next to this repository, unmodified; its PowerPC backend has not
+been tested.
 
 ## Log
 
@@ -34,7 +36,9 @@ repository, unmodified; its PowerPC backend has not been tested.
   Fixed a crash with more than 256 MB: the heap, claimed from the firmware,
   could land outside the mapped RAM. It is now part of the kernel image.
 - **Milestone 8:** source tree reorganised, newlib headers replaced by our own,
-  QEMU boot tests and CI. Not yet tried on the eMac.
+  QEMU boot tests and CI. `takeover` and `test` also pass on the eMac.
+- **Side project:** the mlibc PowerPC port, developed in a separate fork. Pull
+  request opened upstream on 2026-12-20.
 
 ## Real hardware notes
 
