@@ -7,7 +7,7 @@ static int of_stdin, of_stdout;
 static void (*own_put)(char);
 static int (*own_get)(void);
 
-static int of_call(const char *service, int nargs, int nret, uint32_t *a)
+int of_call(const char *service, int nargs, int nret, uint32_t *a)
 {
     struct { const char *service; int nargs, nret; uint32_t cell[8]; } p;
     int i;
@@ -138,6 +138,9 @@ static int tree(const char *service, int node)
 
     return r == -1 ? 0 : r;
 }
+
+uint32_t of_child(uint32_t node) { return tree("child", node); }
+uint32_t of_peer(uint32_t node) { return tree("peer", node); }
 
 static void scan(int node, uint32_t *bases, int max, int *n)
 {

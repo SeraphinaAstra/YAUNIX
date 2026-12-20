@@ -127,6 +127,22 @@ static void memtest(void)
         kfree(blocks[--n]);
 }
 
+/* Copy the firmware's device tree into a blob (dtc -I dtb reads it). */
+static void dt_copy(void)
+{
+    uint32_t size = of_tree_size(), nodes, props, skipped;
+    void *blob = kmalloc(size);
+    int n = blob ? of_tree_build(blob, size) : -1;
+
+    if (n < 0) {
+        printk("device tree: no room for %u bytes\n", size);
+        return;
+    }
+    of_tree_stats(&nodes, &props, &skipped);
+    printk("device tree: blob at %p, %d bytes, %u nodes, %u properties, %u too big\n",
+           blob, n, nodes, props, skipped);
+}
+
 static int starts(const char *s, const char *prefix)
 {
     while (*prefix && *s == *prefix)
@@ -150,6 +166,8 @@ static void run(const char *cmd)
         of_puts("usage: cat path\n");
     else if (streq(cmd, "mem"))
         memtest(), memory_report();
+    else if (streq(cmd, "dt"))
+        dt_copy();
     else if (streq(cmd, "dmesg"))
         dmesg();
     else if (streq(cmd, "test"))

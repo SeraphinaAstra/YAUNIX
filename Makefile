@@ -12,7 +12,7 @@ CFLAGS  := -mcpu=7450 -mno-altivec -msoft-float -ffreestanding -nostdlibinc \
 LDFLAGS := -m elf32ppc -static --gc-sections
 
 # Add new kernel files here.
-SRCS := arch/ppc/boot/start.S arch/ppc/boot/mmu.S arch/ppc/of.c arch/ppc/trap.c \
+SRCS := arch/ppc/boot/start.S arch/ppc/boot/mmu.S arch/ppc/of.c arch/ppc/of_tree.c arch/ppc/trap.c \
         core/main.c core/printk.c core/panic.c \
         mm/pmm.c mm/kheap.c mm/linkedlist.c \
         fs/ramfs.c fs/vfs.c \
