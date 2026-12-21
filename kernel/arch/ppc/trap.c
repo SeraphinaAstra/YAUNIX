@@ -4,8 +4,13 @@
 #include "printk.h"
 #include "layout.h"
 #include "trap.h"
+#include "trapframe.h"
+#include "vm.h"
 
 void exc_common(void);
+
+/* The exception stack. exc.S finds its physical top in SPRG0. */
+static char exc_stack[8192] __attribute__((aligned(16)));
 
 static const uint16_t vectors[] = {
     0x100, 0x200, 0x300, 0x400, 0x500, 0x600, 0x700, 0x800,
@@ -24,6 +29,7 @@ void trap_install(void)
         for (int j = 0; j < 3; j++)
             __asm__ volatile("dcbst 0,%0; sync; icbi 0,%0" :: "r"(v + j) : "memory");
     }
+    __asm__ volatile("mtsprg 0,%0" :: "r"(virt_to_phys(exc_stack + sizeof exc_stack)));
     __asm__ volatile("sync; isync");
 }
 
@@ -47,4 +53,24 @@ void exception_report(uint32_t vec, uint32_t pc, uint32_t msr, uint32_t dar,
     printk("<0>halted. hold the power button.\n");
     for (;;)
         ;
+}
+
+/* Called from exc.S with every register saved in tf. Returning resumes the
+ * interrupted code, so it only returns for faults that were repaired. */
+void exc_dispatch(struct trapframe *tf)
+{
+    static int depth;
+
+    if (!depth++) {
+        if (tf->vec == 0x300 && vm_fault(tf->dar, !!(tf->dsisr & 0x02000000), 0)) {
+            depth--;
+            return;
+        }
+        if (tf->vec == 0x400 && vm_fault(tf->srr0, 0, 1)) {
+            depth--;
+            return;
+        }
+    }
+    exception_report(tf->vec, tf->srr0, tf->srr1, tf->dar, tf->dsisr, tf->lr,
+                     tf->gpr[1]);
 }

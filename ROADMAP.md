@@ -43,7 +43,7 @@ works, and [docs/YANIX.md](docs/YANIX.md) for what we reuse from yanix.
 
 ## Phase 0: foundations (mostly done)
 
-Done: Open Firmware boot, BAT takeover, framebuffer text, crash dump, heap,
+Done: Open Firmware boot, boot stage and kernel proper, framebuffer text, crash dump, heap,
 read-only RAM filesystem, polled OHCI USB keyboard.
 
 - [x] `printk` with real formatting, log levels and a ring buffer
@@ -58,15 +58,18 @@ read-only RAM filesystem, polled OHCI USB keyboard.
 
 ## Phase 1: memory
 
-- [ ] Copy the Open Firmware device tree into our own structure before takeover
+- [x] Copy the Open Firmware device tree into our own structure (a standard FDT
+      blob, made by the boot stage)
 - [ ] Memory map from the device tree, including reserved regions; use all RAM
-      (only the first 256 MB is mapped today)
-- [x] Physical page allocator (RAM below 256 MB only, until paging)
-- [ ] Higher-half kernel, separate from the load address
-- [ ] Hashed page table, DSI and ISI handlers, map, unmap, protect
-- [ ] Segment registers and address-space IDs
+      (the first 768 MB is used today)
+- [x] Physical page allocator (RAM below 768 MB, the BAT window)
+- [x] Higher-half kernel, separate from the load address
+- [x] Hashed page table, DSI and ISI handlers, map, unmap, protect
+      (see [docs/VM.md](docs/VM.md))
+- [ ] Segment registers and address-space IDs (kernel segments only so far)
 - [ ] Growable kernel heap on top of the page allocator
-- [ ] Uncached and guarded mappings for device registers
+- [ ] Uncached and guarded mappings for device registers (`vm_map` can do it;
+      the framebuffer and USB still use BATs)
 - [ ] Guard pages under kernel stacks
 
 **Exit:** a test maps, faults on, protects and unmaps pages without leaks.

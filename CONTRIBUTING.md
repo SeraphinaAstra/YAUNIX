@@ -13,7 +13,7 @@ From the repository root:
 ```sh
 make            # builds into build/
 make run        # Ctrl-A then X quits
-make test       # boots in QEMU, before and after takeover
+make test       # boots in QEMU at 256 MB and 768 MB, runs the self-tests
 make clean
 ```
 
@@ -21,7 +21,7 @@ Boot `build/yaunix.elf` on real hardware. `build/yaunix-qemu.elf` is the same
 kernel with a load address of 0, because QEMU's `-kernel` relocates by physical
 address.
 
-To use `takeover` by hand, run QEMU with a display:
+To use the prompt by hand, run QEMU with a display:
 
 ```sh
 qemu-system-ppc -M mac99 -cpu g4 -m 256 -kernel build/yaunix-qemu.elf
@@ -72,10 +72,10 @@ At the YAUNIX prompt:
 | `dmesg` | Show the kernel message log |
 | `test` | Run the kernel self-tests |
 | `panic` | Deliberate panic with a backtrace |
-| `takeover` | Leave Open Firmware; the prompt continues on our own drivers |
-| `takeover quiesce` | Same, but first asks firmware to shut devices down (this crashed USB on an eMac) |
-| `crash` | Deliberate trap (after `takeover`, shows our crash dump) |
-| `exit` | Return to Open Firmware |
+| `vm` | Show the hashed page table's address and use |
+| `dt` | Show where the device tree copy is |
+| `crash` | Deliberate trap, shows our crash dump |
+| `exit` | Nothing to return to: the firmware is gone |
 
 At the Open Firmware prompt: `mac-boot` continues into Mac OS, `shut-down`
 powers off.
@@ -84,9 +84,11 @@ powers off.
 
 - The CPU is 32-bit **big-endian**. Be careful with on-disk and on-wire formats.
 - Kernel code is built without floating point or AltiVec.
-- Open Firmware calls (`of_*`) are only valid before `takeover`.
+- Open Firmware calls (`of_*`) are only valid in the boot stage (`kernel/arch/ppc/boot/`,
+  `of.c`, `of_tree.c`). The kernel proper never calls the firmware. See
+  [docs/VM.md](docs/VM.md).
 - To port a yanix file, move it from `reference/yanix/` into `kernel/`, add it to
-  `SRCS` in the top-level `Makefile`, and review it as new code.
+  `KSRCS` in the top-level `Makefile`, and review it as new code.
 - The kernel has no libc and no host headers. Declarations live in
   `kernel/include/`.
 - Formatting follows `.clang-format`.

@@ -4,10 +4,14 @@ The full plan is in [ROADMAP.md](ROADMAP.md). This file is the short list.
 
 ## Next
 
-- [ ] Copy the device tree (the memory map is read already)
-- [ ] Hashed page table and higher-half kernel (paging)
+- [ ] Map the framebuffer and the USB registers with `vm_map` (uncached), then
+      drop their BATs
+- [ ] Growable kernel heap on the page allocator; guard pages under stacks
+- [ ] Use RAM above 768 MB; reserved regions from the device tree
 
 ## Then
+
+- [ ] Address spaces: segment registers per process, user mappings
 
 - [ ] Full exception entry, decrementer tick, interrupt controller
 - [ ] Context switch and scheduler

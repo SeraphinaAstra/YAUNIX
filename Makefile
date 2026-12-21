@@ -15,7 +15,7 @@ LDFLAGS := -m elf32ppc -static --gc-sections
 # address (KERNEL_BASE and up) and built first as a flat binary. The boot stage
 # talks to Open Firmware at its physical address, carries the kernel as a blob,
 # and switches to it. Addresses are in kernel/arch/ppc/layout.h.
-KSRCS := arch/ppc/head.S arch/ppc/exc.S arch/ppc/trap.c \
+KSRCS := arch/ppc/head.S arch/ppc/exc.S arch/ppc/trap.c arch/ppc/vm.c \
          core/main.c core/printk.c core/console.c core/panic.c \
          mm/pmm.c mm/kheap.c mm/linkedlist.c \
          fs/ramfs.c fs/vfs.c \

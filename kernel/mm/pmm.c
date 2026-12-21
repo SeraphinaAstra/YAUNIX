@@ -73,6 +73,24 @@ uint32_t pmm_alloc(uint32_t pages)
     return 0;
 }
 
+uint32_t pmm_alloc_aligned(uint32_t pages, uint32_t align_pages)
+{
+    if (!ready || !pages || !align_pages || pages > nfree)
+        return 0;
+    for (uint32_t first = 0; first + pages <= NPAGES; first += align_pages) {
+        uint32_t i = 0;
+
+        while (i < pages && !used(first + i))
+            i++;
+        if (i == pages) {
+            for (i = 0; i < pages; i++)
+                set(first + i, 1);
+            return first * PAGE_SIZE;
+        }
+    }
+    return 0;
+}
+
 int pmm_free(uint32_t addr, uint32_t pages)
 {
     uint32_t first = addr / PAGE_SIZE;

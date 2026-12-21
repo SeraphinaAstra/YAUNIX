@@ -9,6 +9,7 @@
 #include "printk.h"
 #include "pmm.h"
 #include "trap.h"
+#include "vm.h"
 #include "version.h"
 
 #define HEAP_SIZE (4u << 20)
@@ -109,7 +110,7 @@ static int starts(const char *s, const char *prefix)
 static void run(const char *cmd)
 {
     if (streq(cmd, "help"))
-        con_puts("help  ver  ls  cat  mem  dmesg  dt  test  crash  panic  exit\n");
+        con_puts("help  ver  ls  cat  mem  vm  dmesg  dt  test  crash  panic  exit\n");
     else if (streq(cmd, "ver"))
         printk("YAUNIX ppc32, build " YAUNIX_VERSION "\n");
     else if (streq(cmd, "ls"))
@@ -122,12 +123,14 @@ static void run(const char *cmd)
         con_puts("usage: cat path\n");
     else if (streq(cmd, "mem"))
         memtest(), memory_report();
+    else if (streq(cmd, "vm"))
+        printk("hashed table at %08x, %u entries in use\n", vm_htab_phys(), vm_htab_used());
     else if (streq(cmd, "dt"))
         dt_info();
     else if (streq(cmd, "dmesg"))
         dmesg();
     else if (streq(cmd, "test"))
-        printk_selftest(), pmm_selftest();
+        printk_selftest(), pmm_selftest(), vm_selftest();
     else if (streq(cmd, "panic"))
         panic("requested from the prompt");
     else if (streq(cmd, "crash"))
@@ -153,6 +156,7 @@ void kmain(const struct bootinfo *from_boot)
     if (boot.msg[0])
         printk("boot: %s", boot.msg);
     memory_init();
+    vm_init();
     memory_report();
     dt_info();
     if (kheap_init(heap_area, HEAP_SIZE))
