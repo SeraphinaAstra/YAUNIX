@@ -15,6 +15,10 @@ SECTIONS
     . = KERNEL_PHYS;
     .kernel : { KEEP(*(.kernel)) }
     .kbss (NOLOAD) : { . += KERNEL_BSS_SIZE; }
+    /* Room for the device tree copy. Inside the image, so the firmware has
+     * already given it to us: claiming memory behind the image failed on the
+     * eMac. */
+    .dtb (NOLOAD) : { . = ALIGN(4096); _dtb = .; . += DTB_RESERVE; }
     . = ALIGN(4096);
     _kend = .;
 }

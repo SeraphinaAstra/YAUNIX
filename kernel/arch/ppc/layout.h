@@ -9,6 +9,7 @@
 
 #define KERNEL_BASE   0xc0000000   /* kernel address = physical address + this */
 #define KERNEL_VIRT   (KERNEL_BASE + KERNEL_PHYS)
+#define DTB_RESERVE   0x40000      /* space for the firmware tree copy (256 KB) */
 #define LOWMEM_MAX    0x30000000   /* RAM below this is mapped by BATs (768 MB) */
 
 #ifndef __ASSEMBLER__

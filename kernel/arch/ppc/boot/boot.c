@@ -7,7 +7,7 @@
 #include "layout.h"
 #include "of.h"
 
-extern char kernel_blob[], kernel_blob_end[], _kend[];
+extern char kernel_blob[], kernel_blob_end[], _kend[], _dtb[];
 void mmu_enter(uint32_t segs, uint32_t fb_batu, uint32_t fb_batl,
                uint32_t entry, uint32_t arg) __attribute__((noreturn));
 
@@ -81,26 +81,18 @@ void boot_main(of_entry_t entry)
     bi->nusb = of_find_ohci(bi->usb, BOOT_MAX_USB);
     bi->timebase_hz = of_timebase_hz();
 
-    /* Copy the firmware's device tree to memory right behind the kernel. */
-    /* claiming memory changes the tree (/memory available), so leave slack */
+    /* Copy the firmware's device tree into the space reserved in the image. */
     uint32_t size = of_tree_size();
 
-    if (size)
-        size = (size + 4096 + 4095) & ~4095u;
-
-    uint32_t claimed = size ? of_claim(bi->kernel_end, size) : 0;
-
-    if (claimed == bi->kernel_end &&
-        of_tree_build((void *)(uintptr_t)bi->kernel_end, size) > 0) {
-        bi->fdt_phys = bi->kernel_end;
+    if (size && size <= DTB_RESERVE &&
+        of_tree_build(_dtb, DTB_RESERVE) > 0) {
+        bi->fdt_phys = (uint32_t)(uintptr_t)_dtb;
         bi->fdt_size = size;
     } else {
-        say("no device tree copy: claim at ");
-        say_hex(bi->kernel_end);
-        say(" gave ");
-        say_hex(claimed);
-        say(", size ");
+        say("no device tree copy: needs ");
         say_hex(size);
+        say(" bytes, have ");
+        say_hex(DTB_RESERVE);
         say("\n");
     }
 
