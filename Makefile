@@ -86,7 +86,7 @@ $(B)/yaunix-qemu.elf: $(BOBJS) $(B)/arch/ppc/boot/kblob.o $(B)/boot-qemu.ld
 	$(LD) $(LDFLAGS) -T $(B)/boot-qemu.ld --defsym=KERNEL_BSS_SIZE="$(KBSS)" $(BOBJS) $(B)/arch/ppc/boot/kblob.o -o $@
 
 run: $(B)/yaunix-qemu.elf
-	$(QEMU) -M mac99 -cpu g4 -m 256 -nographic -kernel $<
+	$(QEMU) -M mac99,via=pmu -cpu g4 -m 256 -kernel $<
 test: all
 	python3 tests/boot_test.py
 clean:

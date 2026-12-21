@@ -12,7 +12,7 @@ From the repository root:
 
 ```sh
 make            # builds into build/
-make run        # Ctrl-A then X quits
+make run        # opens a QEMU window; type in it. Close the window to quit
 make test       # boots in QEMU at 256 MB and 768 MB, runs the self-tests
 make clean
 ```
@@ -21,11 +21,18 @@ Boot `build/yaunix.elf` on real hardware. `build/yaunix-qemu.elf` is the same
 kernel with a load address of 0, because QEMU's `-kernel` relocates by physical
 address.
 
-To use the prompt by hand, run QEMU with a display:
+To use the prompt by hand, run QEMU with a display. The console is the screen
+and the keyboard is the USB one, so the machine needs a USB keyboard: plain
+`-M mac99` has none, `via=pmu` adds a keyboard and a mouse (or add
+`-device usb-kbd`). There is no serial console, so `-nographic` shows nothing.
 
 ```sh
-qemu-system-ppc -M mac99 -cpu g4 -m 256 -kernel build/yaunix-qemu.elf
+qemu-system-ppc -M mac99,via=pmu -cpu g4 -m 256 -kernel build/yaunix-qemu.elf
 ```
+
+Other front ends for QEMU (UTM, virt-manager, ...) need the same: machine
+`mac99`, a G4 CPU, a window, a USB keyboard, and `build/yaunix-qemu.elf` as the
+kernel (it must be the `-qemu` one, linked to load at address 0).
 
 GitHub Actions builds and tests every push and keeps `yaunix.elf` as a download.
 Pushing a tag such as `v0.1` also publishes it as a release.
