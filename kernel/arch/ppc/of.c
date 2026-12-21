@@ -208,3 +208,12 @@ int of_memory(struct memregion *r, int max)
             r[n].base = cells[i], r[n++].size = cells[i + 1];
     return n;
 }
+
+/* Claim memory at exactly addr; returns the address, or 0 if the firmware refuses. */
+uint32_t of_claim(uint32_t addr, uint32_t size)
+{
+    uint32_t a[3] = { addr, size, 0 };
+    int r = of_call("claim", 3, 1, a);
+
+    return r == -1 ? 0 : (uint32_t)r;
+}

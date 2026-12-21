@@ -8,6 +8,7 @@
 typedef int (*of_entry_t)(void *);
 
 int of_call(const char *service, int nargs, int nret, uint32_t *a);
+uint32_t of_claim(uint32_t addr, uint32_t size);
 uint32_t of_child(uint32_t node);
 uint32_t of_peer(uint32_t node);     /* of_peer(0) is the root */
 /* Flattened device tree copy of the firmware's tree (see of_tree.c). */

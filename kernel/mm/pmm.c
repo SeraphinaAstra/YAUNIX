@@ -1,4 +1,5 @@
 /* Physical page allocator: one bit per page, first fit. Set bit = in use. */
+#include "layout.h"
 #include "pmm.h"
 #include "printk.h"
 
@@ -100,7 +101,7 @@ int pmm_ready(void)
 void pmm_selftest(void)
 {
     if (!ready) {
-        printk("page allocator self-test: skipped (run takeover first)\n");
+        printk("page allocator self-test: skipped\n");
         return;
     }
     uint32_t before = nfree, a = pmm_alloc(1), b = pmm_alloc(16);
@@ -108,7 +109,7 @@ void pmm_selftest(void)
 
     if (!bad) {
         /* the memory must really be there: write and read back every word */
-        volatile uint32_t *w = (volatile uint32_t *)(uintptr_t)b;
+        volatile uint32_t *w = phys_to_virt(b);
 
         for (uint32_t i = 0; i < 16 * PAGE_SIZE / 4; i++)
             w[i] = b + i * 4;

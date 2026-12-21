@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Boot the kernel in QEMU and check it, before and after `takeover`.
+"""Boot the kernel in QEMU and check it.
 
-Before takeover the console is the serial line. Afterwards it is the
-framebuffer, so keys are typed through the QEMU monitor and the kernel's log
-buffer is read out of guest memory.
+The console is the framebuffer, so keys are typed through the QEMU monitor and
+the kernel's log buffer is read out of guest memory.
 """
 import os
 import socket
@@ -12,10 +11,10 @@ import sys
 import tempfile
 import time
 
-import pexpect
-
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ELF = os.path.join(ROOT, "build", "yaunix-qemu.elf")
+KERNEL = os.path.join(ROOT, "build", "kernel.elf")     # symbols, linked at KERNEL_BASE
+KERNEL_BASE = 0xC0000000
 LOG_SIZE = 16384
 TIMEOUT = 90
 
@@ -27,31 +26,12 @@ def check(what, ok, output):
         sys.exit(1)
 
 
-def before_takeover():
-    qemu = pexpect.spawn(
-        "qemu-system-ppc", ["-M", "mac99", "-cpu", "g4", "-m", "256",
-                            "-nographic", "-kernel", ELF],
-        encoding="utf-8", codec_errors="replace", timeout=TIMEOUT)
-    qemu.expect("# ")
-    for command, wanted in [
-        ("ver", "YAUNIX ppc32, build "),
-        ("test", "printk self-test: ok"),
-        ("mem", "bad free rejected: ok"),
-        ("ls", "README"),
-        ("cat etc/motd", "Welcome to YAUNIX."),
-    ]:
-        qemu.send(command + "\r")
-        qemu.expect("\r\n# ")
-        check(command, wanted in qemu.before, qemu.before)
-    qemu.terminate(force=True)
-
-
 def symbol(name):
-    out = subprocess.check_output(["llvm-nm", ELF], text=True)
+    out = subprocess.check_output(["llvm-nm", KERNEL], text=True)
     for line in out.splitlines():
         parts = line.split()
         if parts[-1] == name:
-            return int(parts[0], 16)
+            return int(parts[0], 16) - KERNEL_BASE      # physical address
     sys.exit("no symbol " + name)
 
 
@@ -107,8 +87,9 @@ def after_takeover(megabytes):
                 check("%s (%d MB)" % (command, megabytes), wanted in log(), log())
 
             time.sleep(8)           # firmware boot; nothing to wait on here
-            run("takeover", "free pages")
+            run("ver", "free pages")   # the boot banner is already there
             time.sleep(4)           # USB keyboard enumeration
+            check("device tree copied", "device tree: " in log(), log())
             run("test", "page allocator self-test: ok")
             run("panic", "halted.")
             check("backtrace has names", "kmain+0x" in log(), log())
@@ -117,7 +98,6 @@ def after_takeover(megabytes):
             qemu.wait()
 
 
-before_takeover()
 after_takeover(256)
 after_takeover(768)
 print("all tests passed")

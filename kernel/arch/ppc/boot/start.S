@@ -1,27 +1,20 @@
-/* Entry from Open Firmware: r5 = client interface handler. */
+/* Entry from Open Firmware: r5 = client interface handler. Linked and run at
+ * its physical address. */
     .section .text.start, "ax"
     .globl _start
 _start:
-    lis     1, stack_top@ha
-    addi    1, 1, stack_top@l
+    lis     1, boot_stack_top@ha
+    addi    1, 1, boot_stack_top@l
     li      0, 0
     stwu    0, -16(1)          /* terminate the back chain */
+    mr      3, 5
+    bl      boot_main
+1:  b       1b
 
-    lis     8, __bss_start@ha
-    addi    8, 8, __bss_start@l
-    lis     9, __bss_end@ha
-    addi    9, 9, __bss_end@l
-1:  cmplw   8, 9
-    bge     2f
-    stw     0, 0(8)
-    addi    8, 8, 4
-    b       1b
-
-2:  mr      3, 5
-    bl      kmain
-3:  b       3b
-
-    .section .bss
+/* Inside the image (not .bss): the kernel's .bss will overwrite the memory
+ * behind the image, but the boot stage's data must survive until the kernel
+ * has copied it. */
+    .section .bootdata, "aw", @progbits
     .align 4
-    .space  16384
-stack_top:
+    .space  8192
+boot_stack_top:

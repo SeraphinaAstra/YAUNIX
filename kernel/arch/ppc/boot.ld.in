@@ -1,0 +1,20 @@
+/* The image the firmware loads: a small boot stage, then the kernel proper as
+ * a blob at KERNEL_PHYS, then room for the kernel's .bss so the firmware does
+ * not hand that memory to anyone else. One loadable segment, address = load
+ * address, exactly as before. KERNEL_BSS_SIZE comes from the Makefile. */
+#include "layout.h"
+ENTRY(_start)
+PHDRS { image PT_LOAD FLAGS(7); }
+SECTIONS
+{
+    . = BOOT_PHYS;
+    .text   : { KEEP(*(.text.start)) *(.text*) } :image
+    .rodata : { *(.rodata*) }
+    .data   : { *(.data*) *(.sdata*) *(.sbss*) *(.bss*) *(COMMON) *(.bootdata) }
+    ASSERT(. <= KERNEL_PHYS, "the boot stage does not fit in front of the kernel")
+    . = KERNEL_PHYS;
+    .kernel : { KEEP(*(.kernel)) }
+    .kbss (NOLOAD) : { . += KERNEL_BSS_SIZE; }
+    . = ALIGN(4096);
+    _kend = .;
+}

@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include "panic.h"
 #include "printk.h"
+#include "layout.h"
 #include "trap.h"
 
 void exc_common(void);
@@ -14,11 +15,12 @@ static const uint16_t vectors[] = {
 void trap_install(void)
 {
     for (unsigned i = 0; i < sizeof vectors / sizeof *vectors; i++) {
-        volatile uint32_t *v = (volatile uint32_t *)(uintptr_t)vectors[i];
+        volatile uint32_t *v = phys_to_virt(vectors[i]);
 
         v[0] = 0x7c7143a6;                              /* mtsprg 1, r3 */
         v[1] = 0x38600000 | vectors[i];                 /* li r3, vector */
-        v[2] = 0x48000002 | ((uintptr_t)exc_common & 0x03fffffc); /* ba */
+        /* the stub runs with translation off, so it branches to a physical address */
+        v[2] = 0x48000002 | (virt_to_phys(exc_common) & 0x03fffffc);   /* ba */
         for (int j = 0; j < 3; j++)
             __asm__ volatile("dcbst 0,%0; sync; icbi 0,%0" :: "r"(v + j) : "memory");
     }

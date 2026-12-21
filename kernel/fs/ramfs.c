@@ -3,7 +3,7 @@
 #include <kernel.h>
 #include <libk/string.h>
 #include <stdint.h>
-#include "of.h"
+#include "console.h"
 #include "ramfs.h"
 
 extern vfs_node_t *g_vfs_root;    /* kernel/fs/vfs/vfs.c */
@@ -66,9 +66,9 @@ static vfs_node_t *lookup(const char *path)
     vfs_node_t *n = vfs_find_path(path);
 
     if (!n) {
-        of_puts("no such file: ");
-        of_puts(path);
-        of_putc('\n');
+        con_puts("no such file: ");
+        con_puts(path);
+        con_putc('\n');
     }
     return n;
 }
@@ -80,13 +80,13 @@ void ramfs_ls(const char *path)
     if (!n)
         return;
     if (n->type != VFS_DIRECTORY) {
-        of_puts(n->name);
-        of_putc('\n');
+        con_puts(n->name);
+        con_putc('\n');
         return;
     }
     for (n = n->dirlist; n; n = n->nextnode) {
-        of_puts(n->name);
-        of_puts(n->type == VFS_DIRECTORY ? "/\n" : "\n");
+        con_puts(n->name);
+        con_puts(n->type == VFS_DIRECTORY ? "/\n" : "\n");
     }
 }
 
@@ -100,12 +100,12 @@ void ramfs_cat(const char *path)
     if (!n)
         return;
     if (!n->read) {
-        of_puts("not a file\n");
+        con_puts("not a file\n");
         return;
     }
     while ((got = n->read(n, off, buf, sizeof buf, 0)) > 0) {
         for (ssize_t i = 0; i < got; i++)
-            of_putc(buf[i]);
+            con_putc(buf[i]);
         off += got;
     }
 }

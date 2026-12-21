@@ -1,7 +1,8 @@
 /* Polled USB 1.1 (OHCI) host driver, just enough for keyboards.
- * No interrupts and no hot-plug. DMA addresses are pointers (virt == phys).
+ * No interrupts and no hot-plug. DMA addresses are physical: the kernel's address minus KERNEL_BASE.
  * OHCI registers and descriptors are little-endian; this CPU is not. */
-#include "of.h"
+#include "console.h"
+#include "layout.h"
 #include "usb.h"
 
 #define MAX_HC   4
@@ -42,7 +43,7 @@ static char queue[32];
 static unsigned qhead, qtail;
 
 static uint32_t le32(uint32_t v) { return __builtin_bswap32(v); }
-static uint32_t phys(const void *p) { return (uintptr_t)p; }
+static uint32_t phys(const void *p) { return virt_to_phys(p); }
 static void barrier(void) { __asm__ volatile("sync" ::: "memory"); }
 
 static uint32_t rd(struct hc *h, int r)
@@ -156,7 +157,7 @@ static void add_keyboard(struct hc *h, int addr, int low, int ep, int mps)
     for (int i = 0; i < 32; i++)
         hcca->table[i] = le32(phys(&k->ed));
     barrier();
-    of_puts("usb: keyboard ready\n");
+    con_puts("usb: keyboard ready\n");
 }
 
 static void enumerate(struct hc *h, int low, int depth);
@@ -168,7 +169,7 @@ static void hub(struct hc *h, int addr, int low, int mps, int depth)
     if (control(h, addr, low, mps, 0xa0, 6, 0x2900, 0, 8))
         return;
     ports = data[2];
-    of_puts("usb: hub, ports "); of_hex(ports); of_putc('\n');
+    con_puts("usb: hub, ports "); con_hex(ports); con_putc('\n');
     for (p = 1; p <= ports; p++)
         control(h, addr, low, mps, 0x23, 3, 8, p, 0);         /* port power */
     delay(200);
@@ -195,7 +196,7 @@ static void enumerate(struct hc *h, int low, int depth)
     int addr, mps, class, total, i, iface = -1, config;
 
     if (control(h, 0, low, 8, 0x80, 6, 0x0100, 0, 8)) {
-        of_puts("usb: device does not answer\n");
+        con_puts("usb: device does not answer\n");
         return;
     }
     mps = data[7];
@@ -291,8 +292,8 @@ int usb_init(const uint32_t *bases, int count, uint32_t timebase_hz)
         struct hc *h = &hcs[nhc];
 
         h->reg = (volatile uint32_t *)(uintptr_t)bases[i];
-        of_puts("usb: controller at "); of_hex(bases[i]); of_putc('\n');
-        of_puts("usb: OHCI revision "); of_hex(rd(h, REVISION)); of_putc('\n');
+        con_puts("usb: controller at "); con_hex(bases[i]); con_putc('\n');
+        con_puts("usb: OHCI revision "); con_hex(rd(h, REVISION)); con_putc('\n');
         start(h, &hccas[nhc]);
         nhc++;
     }

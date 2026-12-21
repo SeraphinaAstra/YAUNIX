@@ -11,14 +11,21 @@ CFLAGS  := -mcpu=7450 -mno-altivec -msoft-float -ffreestanding -nostdlibinc \
            -Ikernel/include -Ikernel/include/yaunix -Ikernel/arch/ppc -I$(B)
 LDFLAGS := -m elf32ppc -static --gc-sections
 
-# Add new kernel files here.
-SRCS := arch/ppc/boot/start.S arch/ppc/boot/mmu.S arch/ppc/of.c arch/ppc/of_tree.c arch/ppc/trap.c \
-        core/main.c core/printk.c core/panic.c \
-        mm/pmm.c mm/kheap.c mm/linkedlist.c \
-        fs/ramfs.c fs/vfs.c \
-        drivers/fb.c drivers/font.c drivers/usb.c \
-        lib/string.c
-OBJS := $(addprefix $(B)/,$(addsuffix .o,$(basename $(SRCS))))
+# Two programs in one image. The kernel proper is linked at its final virtual
+# address (KERNEL_BASE and up) and built first as a flat binary. The boot stage
+# talks to Open Firmware at its physical address, carries the kernel as a blob,
+# and switches to it. Addresses are in kernel/arch/ppc/layout.h.
+KSRCS := arch/ppc/head.S arch/ppc/exc.S arch/ppc/trap.c \
+         core/main.c core/printk.c core/console.c core/panic.c \
+         mm/pmm.c mm/kheap.c mm/linkedlist.c \
+         fs/ramfs.c fs/vfs.c \
+         drivers/fb.c drivers/font.c drivers/usb.c \
+         lib/string.c
+BSRCS := arch/ppc/boot/start.S arch/ppc/boot/mmu.S arch/ppc/boot/boot.c \
+         arch/ppc/of.c arch/ppc/of_tree.c
+OBJ    = $(addprefix $(B)/,$(addsuffix .o,$(basename $(1))))
+KOBJS := $(call OBJ,$(KSRCS))
+BOBJS := $(call OBJ,$(BSRCS))
 
 all: $(B)/yaunix.elf $(B)/yaunix-qemu.elf
 
@@ -39,28 +46,44 @@ $(B)/version.h: FORCE
 FORCE:
 $(B)/core/main.o: $(B)/version.h
 
+# Linker scripts go through the C preprocessor to share layout.h.
+$(B)/%.ld: kernel/arch/ppc/%.ld.in kernel/arch/ppc/layout.h
+	@mkdir -p $(@D)
+	$(CC) -E -P -x c -D__ASSEMBLER__ -Ikernel/arch/ppc $< -o $@
+
 # Link once with an empty symbol table to learn the addresses, then again with
 # the real one. The table sits after the code, so the code does not move.
 KSYMS := kernel/arch/ppc/ksyms.sh
-LDS   := kernel/arch/ppc/linker.ld
 $(B)/ksyms-empty.S: $(KSYMS)
 	@mkdir -p $(@D)
 	sh $(KSYMS) < /dev/null > $@
-$(B)/ksyms.S: $(OBJS) $(B)/ksyms-empty.o $(LDS) $(KSYMS)
-	$(LD) $(LDFLAGS) -T $(LDS) $(OBJS) $(B)/ksyms-empty.o -o $(B)/ksyms.tmp
+$(B)/ksyms.S: $(KOBJS) $(B)/ksyms-empty.o $(B)/kernel.ld $(KSYMS)
+	$(LD) $(LDFLAGS) -T $(B)/kernel.ld $(KOBJS) $(B)/ksyms-empty.o -o $(B)/ksyms.tmp
 	$(NM) -n $(B)/ksyms.tmp | sh $(KSYMS) > $@
 $(B)/ksyms-empty.o $(B)/ksyms.o: %.o: %.S
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(B)/yaunix.elf: $(OBJS) $(B)/ksyms.o $(LDS)
-	$(LD) $(LDFLAGS) -T $(LDS) $(OBJS) $(B)/ksyms.o -o $@
+$(B)/kernel.elf: $(KOBJS) $(B)/ksyms.o $(B)/kernel.ld
+	$(LD) $(LDFLAGS) -T $(B)/kernel.ld $(KOBJS) $(B)/ksyms.o -o $@
+$(B)/kernel.bin: $(B)/kernel.elf
+	llvm-objcopy -O binary $< $@
+
+# The firmware must see the kernel's .bss as part of the image, so size it.
+KBSS = $$(( 0x$$($(NM) $(B)/kernel.elf | awk '$$3=="_end"{print $$1}') - \
+            0x$$($(NM) $(B)/kernel.elf | awk '$$3=="_start"{print $$1}') - \
+            $$(stat -c %s $(B)/kernel.bin) ))
+
+$(B)/arch/ppc/boot/kblob.o: kernel/arch/ppc/boot/kblob.S $(B)/kernel.bin
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(B)/yaunix.elf: $(BOBJS) $(B)/arch/ppc/boot/kblob.o $(B)/boot.ld
+	$(LD) $(LDFLAGS) -T $(B)/boot.ld --defsym=KERNEL_BSS_SIZE="$(KBSS)" $(BOBJS) $(B)/arch/ppc/boot/kblob.o -o $@
 
 # QEMU's -kernel relocates by physical address, so give it load address 0.
-$(B)/qemu.ld: $(LDS)
-	@mkdir -p $(@D)
-	sed 's/\.text   : {/.text   : AT(0) {/' $< > $@
-$(B)/yaunix-qemu.elf: $(OBJS) $(B)/ksyms.o $(B)/qemu.ld
-	$(LD) $(LDFLAGS) -T $(B)/qemu.ld $(OBJS) $(B)/ksyms.o -o $@
+$(B)/boot-qemu.ld: $(B)/boot.ld
+	sed 's/\.text *: *{/.text : AT(0) {/' $< > $@
+$(B)/yaunix-qemu.elf: $(BOBJS) $(B)/arch/ppc/boot/kblob.o $(B)/boot-qemu.ld
+	$(LD) $(LDFLAGS) -T $(B)/boot-qemu.ld --defsym=KERNEL_BSS_SIZE="$(KBSS)" $(BOBJS) $(B)/arch/ppc/boot/kblob.o -o $@
 
 run: $(B)/yaunix-qemu.elf
 	$(QEMU) -M mac99 -cpu g4 -m 256 -nographic -kernel $<
@@ -69,5 +92,5 @@ test: all
 clean:
 	rm -rf $(B)
 
--include $(OBJS:.o=.d)
+-include $(KOBJS:.o=.d) $(BOBJS:.o=.d)
 .PHONY: all run test clean FORCE

@@ -1,7 +1,7 @@
 /* kmalloc on top of yanix's linked-list allocator (kernel/mm/linkedlist.c). */
 #include <mm/linkedlist.h>
 #include "kheap.h"
-#include "of.h"
+#include "console.h"
 
 static struct linkedlist list;
 static struct linkedlist *heap;
@@ -14,11 +14,11 @@ void *simple_alloc(size_t size, int align)
     return &list;
 }
 
-void debug_print(char *str) { of_puts(str); }
+void debug_print(char *str) { con_puts(str); }
 
 void debug_print_hex(unsigned int val)
 {
-    of_hex(val);
+    con_hex(val);
 }
 
 int kheap_init(void *base, size_t size)

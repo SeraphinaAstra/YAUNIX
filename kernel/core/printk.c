@@ -1,6 +1,6 @@
 /* Kernel formatting and the message log. No libc, no 64-bit division helpers. */
 #include <stdint.h>
-#include "of.h"
+#include "console.h"
 #include "printk.h"
 
 #define LOG_SIZE 16384u          /* must be a power of two */
@@ -172,7 +172,7 @@ int printk(const char *fmt, ...)
     for (const char *p = line; *p; p++) {
         logbuf[logged++ % LOG_SIZE] = *p;
         if (level < 7)
-            of_putc(*p);
+            con_putc(*p);
     }
     return n;
 }
@@ -182,7 +182,7 @@ void dmesg(void)
     unsigned end = logged;
 
     for (unsigned i = end > LOG_SIZE ? end - LOG_SIZE : 0; i < end; i++)
-        of_putc(logbuf[i % LOG_SIZE]);
+        con_putc(logbuf[i % LOG_SIZE]);
 }
 
 static int same(const char *a, const char *b)

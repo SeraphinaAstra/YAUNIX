@@ -3,18 +3,18 @@
 #include <stdint.h>
 
 #define PAGE_SIZE 4096u
-/* Only RAM mapped by the takeover BAT can be handed out for now. */
-#define PMM_LIMIT 0x10000000u
+/* Only RAM that the kernel maps directly (see layout.h) is handed out. */
+#define PMM_LIMIT 0x30000000u
 
 struct memregion {
     uint32_t base, size;
 };
 
-/* Call once, after takeover: before that the firmware owns free memory.
- * Frees the given RAM, then keeps back everything in the reserved list. */
+/* Call once. Frees the given RAM, then keeps back everything in the reserved list. */
 void pmm_init(const struct memregion *ram, int nram,
               const struct memregion *reserved, int nreserved);
-/* Physically contiguous pages; returns 0 if none (page 0 is never given out). */
+/* Physically contiguous pages: a physical address, 0 if none (page 0 is never
+ * given out). The kernel reaches it at phys_to_virt(address). */
 uint32_t pmm_alloc(uint32_t pages);
 int pmm_free(uint32_t addr, uint32_t pages);     /* 0 ok, -1 rejected */
 uint32_t pmm_free_pages(void);
