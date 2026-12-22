@@ -17,11 +17,14 @@ the short list for the current one.
 - [x] A user fault kills the process instead of the kernel (`proc_fault`; status
       `0x80 | vector >> 8`). Not seen on the eMac yet: check that user mode
       really cannot touch kernel RAM (BATs without `Vp`) there
-- [ ] Safe copy to and from user memory
+- [x] Safe copy to and from user memory (`uaccess.c`: check every page, then
+      copy through the kernel's mapping; see docs/USER.md section 4)
+- [x] `write` (fd 1 and 2, to the screen and the log) and `read` (fd 0, polled).
+      `read` is only tested for its errors so far; the keys come in step 5
 - [ ] ELF32 big-endian loader from the RAM filesystem, and the initial stack
 - [ ] RAM disk: a `cpio` reader mounted in the RAM filesystem (embedded in the
       image until the loader split)
-- [ ] Syscalls: `write`, `read` (polled keyboard), `exit`, `brk`
+- [ ] Syscall `brk` (step 6)
 - [ ] A tiny freestanding `init` built with clang, in the RAM disk
 - [ ] Tests: the QEMU boot test runs `init` and checks its output; a fault test
 

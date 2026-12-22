@@ -46,6 +46,8 @@ int  aspace_map(struct aspace *as, uint32_t va, uint32_t pa, uint32_t pages, uin
 int  aspace_unmap(struct aspace *as, uint32_t va, uint32_t pages);
 int  aspace_protect(struct aspace *as, uint32_t va, uint32_t pages, uint32_t prot);
 uint32_t aspace_resolve(struct aspace *as, uint32_t va);   /* physical address, 0 if unmapped */
+/* Like aspace_resolve, but 0 also when write is set and the page is read-only. */
+uint32_t aspace_access(struct aspace *as, uint32_t va, int write);
 /* Load segment registers 0-11 for as (NULL: back to the kernel's own). */
 void aspace_activate(struct aspace *as);
 

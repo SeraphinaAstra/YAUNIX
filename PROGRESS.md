@@ -8,14 +8,14 @@ for the current milestone is in [TODO.md](TODO.md).
 | Milestone | State |
 |---|---|
 | **M0** netboots on the eMac, higher-half kernel, memory, USB keyboard | done |
-| **M1** the first user program | in progress: steps 1 to 3 of 7 (spec: [docs/USER.md](docs/USER.md), section 10) |
+| **M1** the first user program | in progress: steps 1 to 4 of 7 (spec: [docs/USER.md](docs/USER.md), section 10) |
 | **M2** boot chain split (loader and kernel as separate files) | not started |
 | **M3** many processes, C programs (mlibc) | not started |
 | **M4** a shell | not started |
 | **M5** preemptive and protected | not started |
 
 M1 steps: (1) address spaces, done; (2) enter and leave user mode, done;
-(3) user faults, done; (4) copy to and from user memory, `write`, `read`;
+(3) user faults, done; (4) copy to and from user memory, `write`, `read`, done;
 (5) ELF loader, RAM disk, `run`; (6) `brk`; (7) docs.
 
 ## Status
@@ -33,6 +33,7 @@ M1 steps: (1) address spaces, done; (2) enter and leave user mode, done;
 | Address spaces (`struct aspace`, per-context VSIDs, kernel pages PP `00`/`11`), `test` | works (256 and 768 MB) | not tried |
 | User mode: hand-written programs enter with `rfi`, `sc` and `exit`, return to the prompt, `test` | works (256 and 768 MB) | not tried |
 | User faults kill the process: NULL store, illegal and privileged instructions, jumps and reads of kernel memory, write to read-only; the prompt survives | works (256 and 768 MB) | not tried |
+| Safe copy to and from user memory; `write` (screen and log) and `read` (errors only so far) | works (256 and 768 MB) | not tried |
 
 Everything from the hashed page table on has only been run in QEMU. The first
 real-hardware test of user mode comes after M1 step 5 (`run /init`). The thing
@@ -77,7 +78,8 @@ here by date, newest last, so they do not clash with the milestones.
   and kernel pages fixed to PP `00`/`11` so user mode cannot write them. User
   mode: entry with `rfi`, the `sc` vector and a syscall table with `exit`, a
   process structure, `proc_finish` returning to the prompt. User faults kill the
-  process instead of the kernel.
+  process instead of the kernel. Safe copy to and from user memory, and the
+  `write` and `read` system calls.
 - **Side project:** the mlibc PowerPC port, developed in a separate fork. Pull
   request opened upstream on 2026-12-20.
 

@@ -202,6 +202,38 @@ static const uint32_t prog_write_ro[] = {
     0x90830000,                      /* stw r4, 0(r3) */
 };
 
+/* read and write. Every one ends with exit(r3), so the status is the result or
+ * the errno of the call. */
+static const uint32_t prog_write_ok[] = {
+    0x38000003,                      /* li r0, 3       write */
+    0x38600001,                      /* li r3, 1 */
+    0x3c801000,                      /* lis r4, 0x1000 */
+    0x60840020,                      /* ori r4, r4, 0x20   the string below */
+    0x38a0000a,                      /* li r5, 10 */
+    0x44000002,                      /* sc */
+    0x38000001,                      /* li r0, 1 */
+    0x44000002,                      /* sc             exit(10) */
+    0x75777269, 0x7465206f, 0x6b0a0000,                /* "uwrite ok\n" */
+};
+static const uint32_t prog_write_efault[] = {           /* 0xdead0000: not mapped */
+    0x38000003, 0x38600001, 0x3c80dead, 0x38a00010, 0x44000002, 0x38000001, 0x44000002,
+};
+static const uint32_t prog_write_kernel[] = {           /* 0xc0000000: kernel RAM */
+    0x38000003, 0x38600001, 0x3c80c000, 0x38a00010, 0x44000002, 0x38000001, 0x44000002,
+};
+static const uint32_t prog_write_ebadf[] = {            /* fd 5 */
+    0x38000003, 0x38600005, 0x38800000, 0x38a00000, 0x44000002, 0x38000001, 0x44000002,
+};
+static const uint32_t prog_read_efault[] = {            /* read(0, 0xdead0000, 16) */
+    0x38000002, 0x38600000, 0x3c80dead, 0x38a00010, 0x44000002, 0x38000001, 0x44000002,
+};
+static const uint32_t prog_read_ebadf[] = {             /* read(1, ...) */
+    0x38000002, 0x38600001, 0x38800000, 0x38a00000, 0x44000002, 0x38000001, 0x44000002,
+};
+static const uint32_t prog_read_zero[] = {              /* read(0, 0, 0) must not wait */
+    0x38000002, 0x38600000, 0x38800000, 0x38a00000, 0x44000002, 0x38000001, 0x44000002,
+};
+
 #define TEST_BASE 0x10000000u
 
 /* Run a hand-written program; -1000 if it could not be set up. */
@@ -246,6 +278,15 @@ void proc_selftest(void)
     CHECK(run_words(prog_write_kpage, sizeof prog_write_kpage, VM_WRITE) != 0x83);
     CHECK(run_words(prog_write_ro, sizeof prog_write_ro, 0) != 0x83);
     CHECK(run_words(prog_exit42, sizeof prog_exit42, VM_WRITE) != 42);
+
+    /* write and read: results and errors come back in r3 */
+    CHECK(run_words(prog_write_ok, sizeof prog_write_ok, VM_WRITE) != 10);
+    CHECK(run_words(prog_write_efault, sizeof prog_write_efault, VM_WRITE) != 14);
+    CHECK(run_words(prog_write_kernel, sizeof prog_write_kernel, VM_WRITE) != 14);
+    CHECK(run_words(prog_write_ebadf, sizeof prog_write_ebadf, VM_WRITE) != 9);
+    CHECK(run_words(prog_read_efault, sizeof prog_read_efault, VM_WRITE) != 14);
+    CHECK(run_words(prog_read_ebadf, sizeof prog_read_ebadf, VM_WRITE) != 9);
+    CHECK(run_words(prog_read_zero, sizeof prog_read_zero, VM_WRITE) != 0);
     CHECK(kpa && vm_unmap(TEST_KPAGE, 1) != 0);
     CHECK(kpa && pmm_free(kpa, 1) != 0);
 

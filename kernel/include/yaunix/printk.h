@@ -12,6 +12,9 @@ int ksnprintf(char *buf, size_t size, const char *fmt, ...)
 /* A leading "<0>".."<7>" sets the level (KERN_* in kernel.h). Everything is
  * logged; debug messages ("<7>") are not shown on the console. */
 int printk(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+/* Raw bytes (a user program's output) to the log and the screen. No formatting,
+ * no level; NUL bytes are dropped. */
+void printk_write(const char *s, size_t n);
 void dmesg(void);
 void printk_selftest(void);
 

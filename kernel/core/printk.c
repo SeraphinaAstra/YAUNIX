@@ -177,6 +177,16 @@ int printk(const char *fmt, ...)
     return n;
 }
 
+void printk_write(const char *s, size_t n)
+{
+    for (; n; n--, s++) {
+        if (!*s)                      /* the log is read as text */
+            continue;
+        logbuf[logged++ % LOG_SIZE] = *s;
+        con_putc(*s);
+    }
+}
+
 void dmesg(void)
 {
     unsigned end = logged;

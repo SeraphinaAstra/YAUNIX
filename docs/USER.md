@@ -160,8 +160,17 @@ and a copy. That makes a simple rule safe: **check, then copy**.
 - Walk it page by page in the current address space; every page must be mapped
   with the needed right (write for `copy_to_user`).
 - Then copy with plain loads and stores. No fault can happen, so no fixup table
-  is needed yet. If the page is mapped in the software table but not yet in the
-  hashed table, the copy takes a normal DSI and is repaired as usual.
+  is needed yet. ~~If the page is mapped in the software table but not yet in the
+  hashed table, the copy takes a normal DSI and is repaired as usual.~~
+  **As built (step 4):** the copy goes through the kernel's own mapping of the
+  physical page (`phys_to_virt` of what `aspace_access` returned), not through
+  the user address. The temporary framebuffer and USB BATs cover parts of
+  segments 8 and 9, which are user addresses, and a user address there would hit
+  the BAT instead of the user's page. There is no DSI and no hashed-table
+  involvement; the same code is right once the BATs are gone.
+- `strncpy_from_user` returns 0, `-EFAULT`, or `-ERANGE` when there is no NUL in
+  the first `max` bytes. A failed call copies nothing (`strncpy_from_user` may
+  leave part of the string in `dst`).
 
 When M5 brings interrupts and several tasks, this becomes a fault-fixup table.
 Keep all user access inside these functions so there is one place to change.

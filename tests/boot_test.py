@@ -96,6 +96,8 @@ def after_takeover(megabytes):
             check("aspace self-test", "aspace self-test: ok" in log(), log())
             check("user mode: exit(42) twice, ENOSYS, user faults killed", "proc self-test: ok" in log(), log())
             check("a killed process is reported", "process " in log() and " killed: " in log(), log())
+            check("uaccess self-test", "uaccess self-test: ok" in log(), log())
+            check("user write reaches the log", "uwrite ok" in log(), log())
             run("panic", "halted.")
             check("backtrace has names", "kmain+0x" in log(), log())
         finally:

@@ -17,7 +17,7 @@ LDFLAGS := -m elf32ppc -static --gc-sections
 # and switches to it. Addresses are in kernel/arch/ppc/layout.h.
 KSRCS := arch/ppc/head.S arch/ppc/exc.S arch/ppc/usermode.S arch/ppc/trap.c arch/ppc/vm.c \
          core/main.c core/printk.c core/console.c core/panic.c \
-         core/proc.c core/syscall.c \
+         core/proc.c core/syscall.c core/uaccess.c \
          mm/pmm.c mm/kheap.c mm/linkedlist.c \
          fs/ramfs.c fs/vfs.c \
          drivers/fb.c drivers/font.c drivers/usb.c \

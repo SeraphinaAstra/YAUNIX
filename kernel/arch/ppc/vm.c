@@ -282,6 +282,18 @@ uint32_t aspace_resolve(struct aspace *as, uint32_t va)
     return s && *s ? (*s & ~0xfffu) | (va & 0xfff) : 0;
 }
 
+uint32_t aspace_access(struct aspace *as, uint32_t va, int write)
+{
+    uint32_t *s;
+
+    if (!as->pgdir || va < as->lo || va >= as->hi)
+        return 0;
+    s = slot(as, va & ~0xfffu, 0);
+    if (!s || !(*s & SP_P) || (write && !(*s & SP_W)))
+        return 0;
+    return (*s & ~0xfffu) | (va & 0xfff);
+}
+
 struct aspace *aspace_create(void)
 {
     struct aspace *as;
