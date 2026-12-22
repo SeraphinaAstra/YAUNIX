@@ -280,13 +280,11 @@ After step 5 it can be tried on the eMac. Real-hardware details to watch: the
 instruction-cache flush, `tlbie` and `tlbsync`, and that user mode really cannot
 touch kernel memory.
 
-## Decisions to confirm
+## Decisions (confirmed 2026-12-22)
 
-These have defaults above, but they are yours to change:
-
-- Syscall numbers of our own, rather than Linux's (cheaper to keep mlibc's
-  Linux-style errno values than to keep Linux numbers).
-- `cpio` newc for the RAM disk, built by a Python script.
-- `run <path>` as the manual way to start a program in M1.
-- User code is soft-float for now; hardware floating point means saving the FP
-  registers, which waits for the scheduler (M3).
+- Syscall numbers of our own, not Linux's. `errno` values keep Linux numbering,
+  because mlibc already has a header for it.
+- `cpio` in `newc` format for the RAM disk, built by `tools/mkinitrd.py`.
+- `run <path>` is the manual way to start a program in M1.
+- User code is soft-float until M3: hardware floating point means saving the FP
+  registers, which waits for the scheduler.
