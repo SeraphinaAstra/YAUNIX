@@ -7,6 +7,7 @@
 #include "trapframe.h"
 #include "usermode.h"
 #include "ksyscall.h"
+#include "proc.h"
 #include "vm.h"
 
 void exc_common(void);
@@ -64,19 +65,28 @@ int exc_depth;
 void exc_dispatch(struct trapframe *tf)
 {
     if (!exc_depth++) {
-        if ((tf->srr1 & MSR_PR) && tf->vec == 0xc00) {      /* sc from user mode */
+        int user = !!(tf->srr1 & MSR_PR);
+
+        if (user && tf->vec == 0xc00) {                     /* sc from user mode */
             syscall_dispatch(tf);
             exc_depth--;
             return;
         }
-        if (tf->vec == 0x300 && vm_fault(tf->dar, !!(tf->dsisr & 0x02000000), 0)) {
+        /* A fault from user mode at a kernel address is never repaired: the
+         * page is there, but user mode may not touch it, so it would fault again
+         * for ever. */
+        if (tf->vec == 0x300 && (!user || tf->dar < USER_END) &&
+            vm_fault(tf->dar, !!(tf->dsisr & 0x02000000), 0)) {
             exc_depth--;
             return;
         }
-        if (tf->vec == 0x400 && vm_fault(tf->srr0, 0, 1)) {
+        if (tf->vec == 0x400 && (!user || tf->srr0 < USER_END) &&
+            vm_fault(tf->srr0, 0, 1)) {
             exc_depth--;
             return;
         }
+        if (user)
+            proc_fault(tf);          /* kills the process; does not return */
     }
     exception_report(tf->vec, tf->srr0, tf->srr1, tf->dar, tf->dsisr, tf->lr,
                      tf->gpr[1]);

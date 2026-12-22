@@ -123,6 +123,24 @@ _Noreturn void proc_finish(int status)
     user_leave(&p->kctx, status);
 }
 
+_Noreturn void proc_fault(const struct trapframe *tf)
+{
+    const char *what;
+    uint32_t addr = tf->dar;
+
+    switch (tf->vec) {
+    case 0x300: what = "bad data access"; break;
+    case 0x400: what = "bad instruction fetch"; addr = tf->srr0; break;
+    case 0x600: what = "alignment error"; break;
+    case 0x700: what = "illegal or privileged instruction"; break;
+    case 0x800: what = "floating point not available"; break;
+    default:    what = "exception"; break;
+    }
+    printk("process %d killed: %s (vector %x) at pc=%08x addr=%08x\n",
+           current_proc ? current_proc->pid : 0, what, tf->vec, tf->srr0, addr);
+    proc_finish(0x80 | (tf->vec >> 8));
+}
+
 /* ---- self-test ------------------------------------------------------- */
 
 #define CHECK(c) do { if (c) { printk("proc self-test: line %d: %s\n", __LINE__, #c); bad = 1; } } while (0)
@@ -147,17 +165,54 @@ static const uint32_t prog_enosys_so[] = {
     0x44000002,                      /* sc             exit(SO) */
 };
 
+/* Programs that must be killed. The kernel page is at TEST_KPAGE. */
+#define TEST_KPAGE (VM_BASE + 0x400000)
+static const uint32_t prog_store_null[] = {
+    0x38800000,                      /* li r4, 0 */
+    0x90840000,                      /* stw r4, 0(r4)     DSI at 0 */
+};
+static const uint32_t prog_illegal[] = { 0x00000000 };              /* illegal opcode */
+static const uint32_t prog_privileged[] = { 0x7c6000a6 };           /* mfmsr r3: proves PR is set */
+static const uint32_t prog_jump_kernel[] = {
+    0x3c60c000,                      /* lis r3, 0xc000 */
+    0x7c6903a6,                      /* mtctr r3 */
+    0x4e800420,                      /* bctr              ISI in kernel RAM */
+};
+static const uint32_t prog_jump_kpage[] = {
+    0x3c60f040,                      /* lis r3, 0xf040    a mapped kernel page */
+    0x7c6903a6,                      /* mtctr r3 */
+    0x4e800420,                      /* bctr */
+};
+static const uint32_t prog_read_ram[] = {
+    0x3c60c000,                      /* lis r3, 0xc000 */
+    0x80830000,                      /* lwz r4, 0(r3)     kernel RAM: BATs must not apply */
+};
+static const uint32_t prog_read_kpage[] = {
+    0x3c60f040,                      /* lis r3, 0xf040 */
+    0x80830000,                      /* lwz r4, 0(r3) */
+};
+static const uint32_t prog_write_kpage[] = {
+    0x3c60f040,                      /* lis r3, 0xf040 */
+    0x38800001,                      /* li r4, 1 */
+    0x90830000,                      /* stw r4, 0(r3) */
+};
+static const uint32_t prog_write_ro[] = {
+    0x3c601000,                      /* lis r3, 0x1000    this very page, mapped read-only */
+    0x38800001,                      /* li r4, 1 */
+    0x90830000,                      /* stw r4, 0(r3) */
+};
+
 #define TEST_BASE 0x10000000u
 
 /* Run a hand-written program; -1000 if it could not be set up. */
-static int run_words(const uint32_t *code, uint32_t bytes)
+static int run_words(const uint32_t *code, uint32_t bytes, uint32_t prot)
 {
     struct proc *p = proc_create();
     int status;
 
     if (!p)
         return -1000;
-    if (proc_map_bytes(p, TEST_BASE, code, bytes, VM_WRITE)) {
+    if (proc_map_bytes(p, TEST_BASE, code, bytes, prot)) {
         proc_destroy(p);
         return -1000;
     }
@@ -168,14 +223,32 @@ static int run_words(const uint32_t *code, uint32_t bytes)
 
 void proc_selftest(void)
 {
-    uint32_t free0 = pmm_free_pages();
+    uint32_t free0 = pmm_free_pages(), kpa = pmm_alloc(1);
     volatile uint32_t canary = 0x5a5a1234;   /* kernel registers survive the trip */
     int bad = 0;
 
-    CHECK(run_words(prog_exit42, sizeof prog_exit42) != 42);
-    CHECK(run_words(prog_exit42, sizeof prog_exit42) != 42);        /* and again */
-    CHECK(run_words(prog_enosys_errno, sizeof prog_enosys_errno) != 38);
-    CHECK(run_words(prog_enosys_so, sizeof prog_enosys_so) != 1);
+    CHECK(run_words(prog_exit42, sizeof prog_exit42, VM_WRITE) != 42);
+    CHECK(run_words(prog_exit42, sizeof prog_exit42, VM_WRITE) != 42);   /* and again */
+    CHECK(run_words(prog_enosys_errno, sizeof prog_enosys_errno, VM_WRITE) != 38);
+    CHECK(run_words(prog_enosys_so, sizeof prog_enosys_so, VM_WRITE) != 1);
+
+    /* user faults kill the process, not the kernel; the next program still runs.
+     * Status is 0x80 | vector >> 8: 0x83 for DSI, 0x84 for ISI, 0x87 for program. */
+    CHECK(!kpa || vm_map(TEST_KPAGE, kpa, 1, VM_WRITE) != 0);
+    CHECK(run_words(prog_store_null, sizeof prog_store_null, VM_WRITE) != 0x83);
+    CHECK(run_words(prog_exit42, sizeof prog_exit42, VM_WRITE) != 42);
+    CHECK(run_words(prog_illegal, sizeof prog_illegal, VM_WRITE) != 0x87);
+    CHECK(run_words(prog_privileged, sizeof prog_privileged, VM_WRITE) != 0x87);
+    CHECK(run_words(prog_jump_kernel, sizeof prog_jump_kernel, VM_WRITE) != 0x84);
+    CHECK(run_words(prog_jump_kpage, sizeof prog_jump_kpage, VM_WRITE) != 0x84);
+    CHECK(run_words(prog_read_ram, sizeof prog_read_ram, VM_WRITE) != 0x83);
+    CHECK(run_words(prog_read_kpage, sizeof prog_read_kpage, VM_WRITE) != 0x83);
+    CHECK(run_words(prog_write_kpage, sizeof prog_write_kpage, VM_WRITE) != 0x83);
+    CHECK(run_words(prog_write_ro, sizeof prog_write_ro, 0) != 0x83);
+    CHECK(run_words(prog_exit42, sizeof prog_exit42, VM_WRITE) != 42);
+    CHECK(kpa && vm_unmap(TEST_KPAGE, 1) != 0);
+    CHECK(kpa && pmm_free(kpa, 1) != 0);
+
     CHECK(canary != 0x5a5a1234);
     CHECK(current_proc != 0);
     CHECK(aspace_current() != aspace_kernel());

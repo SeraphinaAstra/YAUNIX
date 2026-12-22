@@ -33,6 +33,9 @@ int proc_map_bytes(struct proc *p, uint32_t va, const void *src, uint32_t len, u
 int proc_enter(struct proc *p, uint32_t entry, uint32_t sp);
 /* End the running process: destroy its space and return from proc_enter. */
 _Noreturn void proc_finish(int status);
+/* A fault from user mode that could not be repaired: print what happened and
+ * finish the process with status 0x80 | vector >> 8. */
+_Noreturn void proc_fault(const struct trapframe *tf);
 
 void proc_selftest(void);
 

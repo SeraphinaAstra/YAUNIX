@@ -14,7 +14,9 @@ the short list for the current one.
 - [x] User mode entry and exit (`rfi` with PR set), the `sc` vector and a
       dispatch table with `exit` (`usermode.S`, `proc.c`, `syscall.c`). Not seen
       on the eMac yet
-- [ ] A user fault kills the process instead of the kernel (step 3)
+- [x] A user fault kills the process instead of the kernel (`proc_fault`; status
+      `0x80 | vector >> 8`). Not seen on the eMac yet: check that user mode
+      really cannot touch kernel RAM (BATs without `Vp`) there
 - [ ] Safe copy to and from user memory
 - [ ] ELF32 big-endian loader from the RAM filesystem, and the initial stack
 - [ ] RAM disk: a `cpio` reader mounted in the RAM filesystem (embedded in the

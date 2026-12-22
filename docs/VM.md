@@ -74,7 +74,10 @@ RAM above 768 MB is not used yet.
 A vector stub (`trap.c`) jumps to `exc_common` (`exc.S`) with translation off.
 It saves every register in a `struct trapframe` on a dedicated exception stack
 (its physical top is in SPRG0), turns translation on and calls `exc_dispatch`.
-Faults that `vm_fault` repairs return and resume; anything else prints the crash
+Faults that `vm_fault` repairs return and resume. A fault from user mode
+(`SRR1` PR set) that it cannot repair kills the process (`proc_fault`); a fault
+from user mode at a kernel address is never offered to `vm_fault`, since the
+page may exist but user mode may not touch it. Anything else prints the crash
 dump. There is one exception stack and no nesting: a fault inside a handler is
 a crash.
 
