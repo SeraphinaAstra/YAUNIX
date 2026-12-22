@@ -130,7 +130,7 @@ static void run(const char *cmd)
     else if (streq(cmd, "dmesg"))
         dmesg();
     else if (streq(cmd, "test"))
-        printk_selftest(), pmm_selftest(), vm_selftest();
+        printk_selftest(), pmm_selftest(), vm_selftest(), aspace_selftest();
     else if (streq(cmd, "panic"))
         panic("requested from the prompt");
     else if (streq(cmd, "crash"))

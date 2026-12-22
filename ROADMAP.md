@@ -204,7 +204,8 @@ read-only RAM filesystem, polled OHCI USB keyboard.
 - [x] Higher-half kernel, separate from the load address
 - [x] Hashed page table, DSI and ISI handlers, map, unmap, protect
       (see [docs/VM.md](docs/VM.md))
-- [ ] Segment registers and address-space IDs (kernel segments only so far)
+- [x] Segment registers and address-space IDs (`struct aspace`, contexts and
+      VSIDs `ctx * 16 + segment`; user spaces are not entered yet)
 - [ ] Growable kernel heap on top of the page allocator
 - [ ] Uncached and guarded mappings for device registers (`vm_map` can do it;
       the framebuffer and USB still use BATs)

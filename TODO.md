@@ -7,8 +7,10 @@ the short list for the current one.
 
 - [x] Spec: [docs/USER.md](docs/USER.md) (memory layout, syscall ABI, RAM disk
       format, user faults, order of work). Follow its section 10
-- [ ] Per-process address space: segment registers and user VSIDs, and one
-      software page table per space (generalise `vm.c`)
+- [x] Per-process address space: segment registers and user VSIDs, and one
+      software page table per space (`struct aspace` in `vm.c`; kernel pages
+      now PP `00`/`11`). Not seen on the eMac yet
+- [ ] Recycle address-space contexts (a counter hands out 2^20; none is reused)
 - [ ] User mode entry and exit (`rfi` with PR set), the `sc` vector and a
       dispatch table; a user fault kills the process
 - [ ] Safe copy to and from user memory
