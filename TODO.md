@@ -5,8 +5,8 @@ the short list for the current one.
 
 ## Now: M1, the first user program
 
-- [ ] Write the spec first (`docs/USER.md`): a user process's memory layout, the
-      syscall ABI, the RAM disk format, what happens on a user fault
+- [x] Spec: [docs/USER.md](docs/USER.md) (memory layout, syscall ABI, RAM disk
+      format, user faults, order of work). Follow its section 10
 - [ ] Per-process address space: segment registers and user VSIDs, and one
       software page table per space (generalise `vm.c`)
 - [ ] User mode entry and exit (`rfi` with PR set), the `sc` vector and a

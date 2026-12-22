@@ -66,6 +66,7 @@ tree copy, page allocator, hashed page tables with demand faults, `vm_map`.
 
 **M1: the first user program.** The kernel runs one process to completion, with
 no timer, no scheduler and no `fork`.
+The spec is [docs/USER.md](docs/USER.md).
 - Needs, Phase 1: per-process segment registers and user VSIDs, and one software
   page table per address space (`vm.c` made per process).
 - Needs, Phase 3: user mode and `sc` entry and return, safe copy to and from
