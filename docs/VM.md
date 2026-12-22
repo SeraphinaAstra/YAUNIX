@@ -58,7 +58,7 @@ a crash.
 
 ## Not done yet
 
-- Per-process segment registers and address spaces (Phase 3).
+- Per-process segment registers and address spaces (milestone M1).
 - Uncached mappings through `vm_map` for the framebuffer and USB; guard pages.
 - Growable kernel heap on top of the page allocator.
 - RAM above 768 MB; reserved regions from the device tree.

@@ -4,6 +4,10 @@ YAUNIX aims to be a real UNIX for PowerPC Macs, developed on an eMac G4: a
 multi-user, preemptive system with protected processes, a POSIX userland, and
 the ability to rebuild all of itself on the machine.
 
+Read **Milestones** first: they put the goals in the order we want to reach them,
+so there is a real OS early. The phases further down are the detailed backlog,
+and a milestone pulls in only the part of each phase it needs.
+
 See [TODO.md](TODO.md) for the next steps, [PROGRESS.md](PROGRESS.md) for what
 works, and [docs/YANIX.md](docs/YANIX.md) for what we reuse from yanix.
 
@@ -32,12 +36,143 @@ works, and [docs/YANIX.md](docs/YANIX.md) for what we reuse from yanix.
 - Static linking first, dynamic linking later.
 - ext2 root filesystem, plus devfs and tmpfs.
 - The kernel uses no libc headers except freestanding ones.
+- Cooperative scheduling first (tasks switch when they block or yield, and the
+  keyboard is polled in the idle loop). Preemption comes with the timer interrupt.
+- System calls: number in r0, arguments in r3-r8, result in r3, error flagged
+  in CR0[SO] with r3 = errno, unless the M1 spec finds a reason not to.
+- Initial RAM disk: a `cpio` archive in `newc` format. Every PC has the tool,
+  and the reader is about a hundred lines. `tar` is the alternative.
+- The kernel prompt keeps only debugging and test commands (see
+  **The kernel prompt**). Everything else is a program on the RAM disk.
 
 ## Rules
 
 1. Each phase ends with a test that passes in QEMU **and** on the eMac.
 2. Nothing writes to a real disk until the same code has passed on disk images.
 3. Keep a known-good kernel bootable. Netboot stays working forever.
+4. Phases and tracks can be worked in any order, as long as an item's needs
+   are done. Prefer the milestone order unless there is a reason not to.
+
+---
+
+## Milestones: a real OS first
+
+M1 to M4 are the shortest path to a shell. Hardening (M5) and the big
+subsystems (disk, network, compilers) come after, and several of those can start
+earlier on the PC. Each milestone ends with a test on QEMU **and** on the eMac.
+
+**M0, done.** Netboots on the eMac. Boot stage and higher-half kernel, device
+tree copy, page allocator, hashed page tables with demand faults, `vm_map`.
+
+**M1: the first user program.** The kernel runs one process to completion, with
+no timer, no scheduler and no `fork`.
+- Needs, Phase 1: per-process segment registers and user VSIDs, and one software
+  page table per address space (`vm.c` made per process).
+- Needs, Phase 3: user mode and `sc` entry and return, safe copy to and from
+  user memory, and a user fault kills the process instead of the kernel.
+- Needs, Phase 4: the syscall table and ABI header, the ELF32 loader, the
+  initial stack, and a tiny freestanding `init`. Syscalls: `write`, `read`
+  (polled keyboard), `exit`, `brk`.
+- Needs, Phase 5: the RAM disk mounted in the RAM filesystem.
+- Does not need: interrupts, a scheduler, `fork`, disk.
+- **Exit:** `init`, a static ELF from the RAM disk, prints a line and echoes keys.
+  A bad pointer or an illegal instruction kills it and returns to the prompt.
+
+**M2: boot chain.** The loader and the kernel become separate files, and the
+loader brings the RAM disk (see **Boot chain**).
+- **Exit:** netboot fetches `kernel.elf` and an initrd as two files and boots to
+  `init`. Replacing the kernel does not mean rebuilding the loader.
+
+**M3: many processes, and C programs.**
+- Needs, Phase 3: task structure, context switch, cooperative scheduler,
+  `fork` (a plain copy first, copy-on-write later), `execve`, `exit`, `waitpid`.
+- Needs, Phase 4: `mmap`, `munmap`, `brk`, the thread pointer.
+- Needs, Phase 5: vnode layer, file descriptor table, path lookup, tmpfs, devfs
+  (`console`, `null`, `zero`), pipes.
+- Needs, Phase 6: `sysdeps/yaunix`, `abis/yaunix`, the clang cross file, a static
+  `libc.a`, the headers.
+- **Exit:** a C program built with clang against mlibc runs on the eMac. It
+  forks, pipes, execs and waits.
+
+**M4: a shell.**
+- Needs, Phase 7: a minimal TTY (line discipline, echo, canonical mode,
+  `termios` basics).
+- Needs, Phase 2: console scrolling, cursor and ANSI escapes.
+- Needs, Phase 8: mksh and our own core utilities cross-built, `init` replacing
+  the kernel prompt, a rescue prompt kept.
+- **Exit:** boot to an mksh prompt from the RAM disk. `ls | cat`, redirection and
+  scripts work. The kernel's `ls` and `cat` commands are gone.
+
+**M5: preemptive and protected.**
+- Needs, Phase 2 in full: decrementer, OpenPIC, interrupt-driven keyboard,
+  deferred work, sleep and timeouts.
+- Needs, Phase 3: preemptive scheduler and locks. Phase 7: signals, job control,
+  users and permissions.
+- Needs, Phase 1: guard pages, copy-on-write, RAM above 768 MB, no more BATs.
+- **Exit:** the Phase 3 and Phase 7 exit tests.
+
+After M5, **disk** (Phase 9), **network** (Phase 10), **self-hosting** (12) and
+**packages** (13) can go in any order.
+
+### Tracks
+
+Different tracks can move at the same time, so a blocked one does not stall the
+rest.
+
+| Track | Phases | Waits for | When |
+|---|---|---|---|
+| Kernel core | 1, 2, 3, 4, 5, 7 | nothing | M1, M3, M5 |
+| Boot chain | Boot chain | `bootinfo` (exists) | M2, any time |
+| Libc and userland | 6, 8 | the syscall ABI from M1 | M3, M4 |
+| Toolchain | 11 | nothing, until it has to run on YAUNIX | any time, on the PC |
+| Storage | 9 | M4 | after M4 (a RAM disk comes earlier) |
+| Network | 10 | M4 | after M4 (a UDP log can come earlier) |
+| Dev tools | serial console, test setup | nothing | any time |
+
+### The kernel prompt
+
+`ls` and `cat` live in the kernel now because there was nothing else. They stay
+until M4, when mksh and our own coreutils replace them, and are then removed.
+
+What the prompt keeps are the debugging and test commands: `ver`, `help`,
+`test`, `dmesg`, `mem`, `vm`, `dt`, `panic`, `crash`. Proposed: they stay
+reachable as a **rescue prompt** (a boot argument or a key at boot), and the
+useful ones also become syscalls (`klog` to read the log, `ktest(name)` to run a
+self-test), so `dmesg` and a test runner can be ordinary programs. Once users
+exist (Phase 7), the debug syscalls are root only.
+
+## Boot chain
+
+Today one ELF holds the boot stage and the kernel. Split it:
+
+- **Loader** (`build/loader.elf`): runs under Open Firmware at physical addresses
+  and is the only code that calls the firmware. It reads files from the device it
+  booted from, loads the kernel and the RAM disk, copies the device tree, fills in
+  `struct bootinfo`, and enters the kernel with `mmu_enter`. This is today's boot
+  stage (`boot/`, `of.c`, `of_tree.c`) as its own program.
+- **Kernel** (`build/kernel.elf`): never calls the firmware. It is already linked at
+  `KERNEL_BASE` plus its physical address; the loader reads its program headers
+  to place it.
+- **Initrd**: the RAM disk archive, loaded into RAM by the loader, passed in
+  `bootinfo` as address and size, and mounted as the root.
+- **Handoff**: `bootinfo` gets a magic, a version and a size, plus the initrd and a
+  boot command line (`root=`, `rescue`, ...). The kernel refuses another major
+  version and says why.
+
+Items:
+- [ ] Loader as its own binary, build target and linker script
+- [ ] Read a file from the boot device with `open` and `read` (TFTP when
+      netbooting, a partition once Phase 9 exists)
+- [ ] Load `kernel.elf`, checking every ELF field, and the initrd
+- [ ] `bootinfo` v2: version, size, initrd, command line
+- [ ] QEMU: the initrd through `-initrd` (OpenBIOS puts it in `/chosen`); the
+      kernel through `-netdev user,tftp=...` and `boot net`, to be tried. The
+      combined image stays as a build target for `-kernel` until then
+- [ ] Rescue and choice: boot the previous kernel, or stop at a rescue prompt
+- [ ] Boot from disk (Phase 9): the loader reads the kernel from the root partition
+
+**Exit:** netboot loads two separate files and boots to `init`. A known-good
+kernel is still kept, as in Rule 3.
 
 ---
 
@@ -47,7 +182,9 @@ Done: Open Firmware boot, boot stage and kernel proper, framebuffer text, crash 
 read-only RAM filesystem, polled OHCI USB keyboard.
 
 - [x] `printk` with real formatting, log levels and a ring buffer
-- [ ] Serial or network debug output (the eMac has no easy serial port)
+- [ ] Serial console for QEMU's `mac99` (the ESCC), mirrored from `printk` and
+      readable, so headless runs and CI work; the eMac itself has no easy serial port
+- [ ] Network debug output: a UDP log, once Phase 10 has a driver
 - [x] `panic`, `assert`, stack backtrace with symbol names
 - [x] Kernel test command that runs self-tests
 - [x] One top-level Makefile for PowerPC; the x86 build is gone
@@ -76,6 +213,9 @@ read-only RAM filesystem, polled OHCI USB keyboard.
 
 ## Phase 2: interrupts and time
 
+Needed for preemption (M5), not for M1 to M4: until then the kernel is
+cooperative and polls. Console scrolling and ANSI escapes are needed by M4.
+
 - [ ] Full exception entry and return (all registers, nested safely)
 - [ ] Decrementer timer tick and monotonic clock from the timebase
 - [ ] Interrupt controller (expected: OpenPIC in the Mac I/O chip; confirm in
@@ -88,6 +228,9 @@ read-only RAM filesystem, polled OHCI USB keyboard.
 **Exit:** `sleep` is accurate and typing works while the kernel is busy.
 
 ## Phase 3: processes
+
+Order of work: one process first (M1), then context switch and a cooperative
+scheduler (M3), then preemption once Phase 2's timer exists (M5).
 
 - [ ] Task structure, kernel stacks, context switch
 - [ ] Preemptive scheduler with priorities and an idle task
@@ -103,6 +246,8 @@ read-only RAM filesystem, polled OHCI USB keyboard.
 
 ## Phase 4: system calls and ELF
 
+Starts in M1 with one process and four syscalls; the rest arrives with M3.
+
 - [ ] Syscall table with one ABI header
 - [ ] ELF32 big-endian loader: check every field, map with page permissions,
       zero `.bss`, flush data cache and invalidate instruction cache
@@ -117,13 +262,17 @@ read-only RAM filesystem, polled OHCI USB keyboard.
 
 ## Phase 5: files
 
+The RAM disk, tmpfs and devfs are pulled forward (M1 and M3). A real disk is
+not needed for any of the first four milestones.
+
 - [ ] Vnode layer with reference counts, per-filesystem operations, mounts
 - [ ] Open file table shared across `fork` and `dup`
 - [ ] Path lookup: `.`, `..`, symlinks, working directory, permissions
 - [ ] tmpfs (writable), devfs (`null`, `zero`, `random`, `tty`, `console`)
 - [ ] Hard links, rename, unlink while open, timestamps
 - [ ] Pipes and FIFOs with blocking and `poll`
-- [ ] Initial RAM disk loaded with the kernel
+- [ ] Initial RAM disk (`cpio`), loaded by the loader and mounted as the root
+      before anything else (M1)
 
 **Exit:** a file test suite passes on tmpfs.
 
@@ -174,7 +323,8 @@ modern enough GCC. Until then it is cross-built.
 - [ ] `sed`, `awk`, `grep`, `find`, `tar`, `gzip`, `diff`, `patch`, `make`
       (port existing ones, or toybox, where writing our own would stall things)
 - [ ] A small editor
-- [ ] Replace the in-kernel prompt with `init` and mksh; keep a rescue prompt
+- [ ] Replace the in-kernel prompt with `init` and mksh; keep a rescue prompt.
+      The kernel's `ls` and `cat` commands are removed (M4)
 
 **Exit:** the mksh test suite mostly passes; known failures are listed.
 

@@ -1,31 +1,41 @@
 # TODO
 
-The full plan is in [ROADMAP.md](ROADMAP.md). This file is the short list.
+The plan is in [ROADMAP.md](ROADMAP.md); start with its Milestones. This file is
+the short list for the current one.
 
-## Next
+## Now: M1, the first user program
 
-- [ ] Map the framebuffer and the USB registers with `vm_map` (uncached), then
-      drop their BATs
-- [ ] Growable kernel heap on the page allocator; guard pages under stacks
-- [ ] Use RAM above 768 MB; reserved regions from the device tree
+- [ ] Write the spec first (`docs/USER.md`): a user process's memory layout, the
+      syscall ABI, the RAM disk format, what happens on a user fault
+- [ ] Per-process address space: segment registers and user VSIDs, and one
+      software page table per space (generalise `vm.c`)
+- [ ] User mode entry and exit (`rfi` with PR set), the `sc` vector and a
+      dispatch table; a user fault kills the process
+- [ ] Safe copy to and from user memory
+- [ ] ELF32 big-endian loader from the RAM filesystem, and the initial stack
+- [ ] RAM disk: a `cpio` reader mounted in the RAM filesystem (embedded in the
+      image until the loader split)
+- [ ] Syscalls: `write`, `read` (polled keyboard), `exit`, `brk`
+- [ ] A tiny freestanding `init` built with clang, in the RAM disk
+- [ ] Tests: the QEMU boot test runs `init` and checks its output; a fault test
 
-## Then
+## Soon, can be done in any order
 
-- [ ] Address spaces: segment registers per process, user mappings
-
-- [ ] Full exception entry, decrementer tick, interrupt controller
-- [ ] Context switch and scheduler
+- [ ] Boot chain split (M2): loader, kernel, initrd as separate files
+- [ ] Serial console for QEMU `mac99`, so headless runs and CI work
+- [ ] Phase 1 leftovers: map the framebuffer and USB with `vm_map` and drop their
+      BATs, growable heap, guard pages, RAM above 768 MB
 
 ## Waiting on others
 
 - [ ] mlibc PowerPC port: the pull request is open upstream, [managarm/mlibc#2025](https://github.com/managarm/mlibc/pull/2025).
       Until it is merged, use the fork `SeraphinaAstra/mlibc-ppc`, branch
-      `ppc-upstream`. Nothing in the kernel depends on it before Phase 6, so
-      this blocks nothing. Changes the reviewers ask for go on that branch.
+      `ppc-upstream`. Nothing in the kernel depends on it before M3, so this
+      blocks nothing. Changes the reviewers ask for go on that branch.
 
 ## Can start early, on the PC
 
-- [ ] Test PCC's PowerPC backend in cross mode
+- [ ] Test PCC's PowerPC backend in cross mode (Phase 11)
 
 ## Fix when touched
 
