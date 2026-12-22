@@ -8,15 +8,16 @@ B       := build
 CFLAGS  := -mcpu=7450 -mno-altivec -msoft-float -ffreestanding -nostdlibinc \
            -ffunction-sections -fdata-sections -fno-pic -fno-stack-protector \
            -fno-optimize-sibling-calls -O2 -Wall -Wextra \
-           -Ikernel/include -Ikernel/include/yaunix -Ikernel/arch/ppc -I$(B)
+           -Ikernel/include -Ikernel/include/yaunix -Ikernel/arch/ppc -Iabi -I$(B)
 LDFLAGS := -m elf32ppc -static --gc-sections
 
 # Two programs in one image. The kernel proper is linked at its final virtual
 # address (KERNEL_BASE and up) and built first as a flat binary. The boot stage
 # talks to Open Firmware at its physical address, carries the kernel as a blob,
 # and switches to it. Addresses are in kernel/arch/ppc/layout.h.
-KSRCS := arch/ppc/head.S arch/ppc/exc.S arch/ppc/trap.c arch/ppc/vm.c \
+KSRCS := arch/ppc/head.S arch/ppc/exc.S arch/ppc/usermode.S arch/ppc/trap.c arch/ppc/vm.c \
          core/main.c core/printk.c core/console.c core/panic.c \
+         core/proc.c core/syscall.c \
          mm/pmm.c mm/kheap.c mm/linkedlist.c \
          fs/ramfs.c fs/vfs.c \
          drivers/fb.c drivers/font.c drivers/usb.c \

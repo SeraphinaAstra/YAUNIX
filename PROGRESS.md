@@ -15,6 +15,7 @@ Last updated: 2026-12-21. The plan is in [ROADMAP.md](ROADMAP.md).
 | Device tree copy (FDT blob, `dt`) | works (30 KB) | fixed, not yet seen working (first try: `claim` refused) |
 | Hashed page table, DSI/ISI refill, `vm_map`/`unmap`/`protect`, `test` | works | not tried |
 | Address spaces (`struct aspace`, per-context VSIDs, kernel pages PP `00`/`11`), `test` | works (256 and 768 MB) | not tried |
+| User mode: hand-written programs enter with `rfi`, `sc` and `exit`, return to the prompt, `test` | works (256 and 768 MB) | not tried |
 
 No userland or native compiler yet. A PowerPC port of mlibc exists and is under
 review upstream ([managarm/mlibc#2025](https://github.com/managarm/mlibc/pull/2025)); the kernel does not use it yet.

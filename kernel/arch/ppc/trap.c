@@ -5,6 +5,8 @@
 #include "layout.h"
 #include "trap.h"
 #include "trapframe.h"
+#include "usermode.h"
+#include "ksyscall.h"
 #include "vm.h"
 
 void exc_common(void);
@@ -57,17 +59,22 @@ void exception_report(uint32_t vec, uint32_t pc, uint32_t msr, uint32_t dar,
 
 /* Called from exc.S with every register saved in tf. Returning resumes the
  * interrupted code, so it only returns for faults that were repaired. */
+int exc_depth;
+
 void exc_dispatch(struct trapframe *tf)
 {
-    static int depth;
-
-    if (!depth++) {
+    if (!exc_depth++) {
+        if ((tf->srr1 & MSR_PR) && tf->vec == 0xc00) {      /* sc from user mode */
+            syscall_dispatch(tf);
+            exc_depth--;
+            return;
+        }
         if (tf->vec == 0x300 && vm_fault(tf->dar, !!(tf->dsisr & 0x02000000), 0)) {
-            depth--;
+            exc_depth--;
             return;
         }
         if (tf->vec == 0x400 && vm_fault(tf->srr0, 0, 1)) {
-            depth--;
+            exc_depth--;
             return;
         }
     }

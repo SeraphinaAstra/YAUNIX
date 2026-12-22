@@ -90,10 +90,11 @@ def after_takeover(megabytes):
             run("ver", "free pages")   # the boot banner is already there
             time.sleep(4)           # USB keyboard enumeration
             check("device tree copied", "device tree: " in log(), log())
-            run("test", "aspace self-test: ")
+            run("test", "proc self-test: ")
             check("page allocator self-test", "page allocator self-test: ok" in log(), log())
             check("vm self-test", "vm self-test: ok" in log(), log())
             check("aspace self-test", "aspace self-test: ok" in log(), log())
+            check("user mode: exit(42) twice, ENOSYS", "proc self-test: ok" in log(), log())
             run("panic", "halted.")
             check("backtrace has names", "kmain+0x" in log(), log())
         finally:

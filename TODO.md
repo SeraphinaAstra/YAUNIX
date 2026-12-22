@@ -11,8 +11,10 @@ the short list for the current one.
       software page table per space (`struct aspace` in `vm.c`; kernel pages
       now PP `00`/`11`). Not seen on the eMac yet
 - [ ] Recycle address-space contexts (a counter hands out 2^20; none is reused)
-- [ ] User mode entry and exit (`rfi` with PR set), the `sc` vector and a
-      dispatch table; a user fault kills the process
+- [x] User mode entry and exit (`rfi` with PR set), the `sc` vector and a
+      dispatch table with `exit` (`usermode.S`, `proc.c`, `syscall.c`). Not seen
+      on the eMac yet
+- [ ] A user fault kills the process instead of the kernel (step 3)
 - [ ] Safe copy to and from user memory
 - [ ] ELF32 big-endian loader from the RAM filesystem, and the initial stack
 - [ ] RAM disk: a `cpio` reader mounted in the RAM filesystem (embedded in the

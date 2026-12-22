@@ -8,6 +8,7 @@
 #include "panic.h"
 #include "printk.h"
 #include "pmm.h"
+#include "proc.h"
 #include "trap.h"
 #include "vm.h"
 #include "version.h"
@@ -130,7 +131,8 @@ static void run(const char *cmd)
     else if (streq(cmd, "dmesg"))
         dmesg();
     else if (streq(cmd, "test"))
-        printk_selftest(), pmm_selftest(), vm_selftest(), aspace_selftest();
+        printk_selftest(), pmm_selftest(), vm_selftest(), aspace_selftest(),
+            proc_selftest();
     else if (streq(cmd, "panic"))
         panic("requested from the prompt");
     else if (streq(cmd, "crash"))

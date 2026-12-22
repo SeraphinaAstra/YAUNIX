@@ -89,7 +89,10 @@ entries; it is 256 KB), and flush the TLB (a `tlbie` loop over 64 pages, as in
 
 ## 2. Entering and leaving user mode
 
-`proc_run(path, argv)` is called from the kernel prompt (`run /init`). It builds
+`proc_run(path, argv)` is called from the kernel prompt (`run /init`). (Step 2
+has the lower layer it will sit on: `proc_create`, `proc_map_bytes`,
+`proc_enter(p, entry, sp)` and `proc_finish`, in `kernel/core/proc.c`. The kernel
+context saved is r1, r2, LR, CR and r13-r31.) It builds
 the process, saves the kernel's context in the process structure (enough for a
 `setjmp`-style return: r1, LR, CR, r14-r31), and enters user mode. M1 has one
 process and no switching; `proc_finish()` returns to the saved context. M3

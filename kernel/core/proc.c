@@ -1,0 +1,184 @@
+/* Processes (M1: one at a time, run to completion). See docs/USER.md. */
+#include <stdint.h>
+#include "cache.h"
+#include "kheap.h"
+#include "layout.h"
+#include "panic.h"
+#include "pmm.h"
+#include "printk.h"
+#include "proc.h"
+#include "string.h"
+#include "trap.h"
+
+struct proc *current_proc;
+
+/* Map `pages` zeroed pages at va, all or nothing. The space owns the frames. */
+static int map_zero_pages(struct aspace *as, uint32_t va, uint32_t pages, uint32_t prot)
+{
+    uint32_t i;
+
+    for (i = 0; i < pages; i++) {
+        uint32_t pa = pmm_alloc(1);
+
+        if (!pa)
+            break;
+        memset(phys_to_virt(pa), 0, PAGE_SIZE);
+        if (aspace_map(as, va + i * PAGE_SIZE, pa, 1, prot)) {
+            pmm_free(pa, 1);
+            break;
+        }
+    }
+    if (i == pages)
+        return 0;
+    while (i--) {                                    /* undo what this call mapped */
+        uint32_t a = va + i * PAGE_SIZE, pa = aspace_resolve(as, a);
+
+        aspace_unmap(as, a, 1);
+        pmm_free(pa, 1);
+    }
+    return -1;
+}
+
+struct proc *proc_create(void)
+{
+    static int next_pid = 1;
+    struct proc *p = kmalloc(sizeof *p);
+
+    if (!p)
+        return 0;
+    memset(p, 0, sizeof *p);
+    p->as = aspace_create();
+    if (!p->as || map_zero_pages(p->as, USER_STACK_TOP - USER_STACK_PAGES * PAGE_SIZE,
+                                 USER_STACK_PAGES, VM_WRITE)) {
+        proc_destroy(p);
+        return 0;
+    }
+    p->pid = next_pid++;
+    return p;
+}
+
+void proc_destroy(struct proc *p)
+{
+    if (!p)
+        return;
+    if (p->as)
+        aspace_destroy(p->as);
+    kfree(p);
+}
+
+int proc_map_bytes(struct proc *p, uint32_t va, const void *src, uint32_t len, uint32_t prot)
+{
+    uint32_t first = va & ~(PAGE_SIZE - 1), end = va + len, pages;
+    const uint8_t *s = src;
+
+    if (!p->as || end < va)
+        return -1;
+    pages = (end - first + PAGE_SIZE - 1) / PAGE_SIZE;
+    if (!pages)
+        return 0;
+    if (map_zero_pages(p->as, first, pages, prot & VM_WRITE))
+        return -1;
+    for (uint32_t a = va; a < end;) {
+        uint32_t n = PAGE_SIZE - (a & (PAGE_SIZE - 1));
+        uint8_t *dst = phys_to_virt(aspace_resolve(p->as, a));
+
+        if (n > end - a)
+            n = end - a;
+        memcpy(dst, s + (a - va), n);
+        icache_sync(dst, n);                         /* it may be code */
+        a += n;
+    }
+    return 0;
+}
+
+int proc_enter(struct proc *p, uint32_t entry, uint32_t sp)
+{
+    int status;
+
+    if (current_proc || !p->as)
+        panic("proc_enter: a process is already running, or this one has finished");
+    memset(&p->tf, 0, sizeof p->tf);
+    p->tf.srr0 = entry;
+    p->tf.srr1 = MSR_USER;
+    p->tf.gpr[1] = sp & ~15u;
+    current_proc = p;
+    p->running = 1;
+    aspace_activate(p->as);
+    status = user_enter(&p->kctx, &p->tf);       /* returns from proc_finish */
+    return status;
+}
+
+_Noreturn void proc_finish(int status)
+{
+    struct proc *p = current_proc;
+
+    if (!p)
+        panic("proc_finish with no process running");
+    exc_depth = 0;                    /* we leave the handler without returning */
+    current_proc = 0;
+    p->running = 0;
+    p->status = status;
+    aspace_destroy(p->as);            /* also switches back to the kernel's segments */
+    p->as = 0;
+    user_leave(&p->kctx, status);
+}
+
+/* ---- self-test ------------------------------------------------------- */
+
+#define CHECK(c) do { if (c) { printk("proc self-test: line %d: %s\n", __LINE__, #c); bad = 1; } } while (0)
+
+static const uint32_t prog_exit42[] = {
+    0x38000001,                      /* li r0, 1       exit */
+    0x3860002a,                      /* li r3, 42 */
+    0x44000002,                      /* sc */
+};
+static const uint32_t prog_enosys_errno[] = {
+    0x38000063,                      /* li r0, 99      no such call */
+    0x44000002,                      /* sc             r3 = ENOSYS, SO set */
+    0x38000001,                      /* li r0, 1 */
+    0x44000002,                      /* sc             exit(r3) */
+};
+static const uint32_t prog_enosys_so[] = {
+    0x38000063,                      /* li r0, 99 */
+    0x44000002,                      /* sc */
+    0x7ca00026,                      /* mfcr r5 */
+    0x54a327fe,                      /* rlwinm r3, r5, 4, 31, 31   r3 = CR0[SO] */
+    0x38000001,                      /* li r0, 1 */
+    0x44000002,                      /* sc             exit(SO) */
+};
+
+#define TEST_BASE 0x10000000u
+
+/* Run a hand-written program; -1000 if it could not be set up. */
+static int run_words(const uint32_t *code, uint32_t bytes)
+{
+    struct proc *p = proc_create();
+    int status;
+
+    if (!p)
+        return -1000;
+    if (proc_map_bytes(p, TEST_BASE, code, bytes, VM_WRITE)) {
+        proc_destroy(p);
+        return -1000;
+    }
+    status = proc_enter(p, TEST_BASE, USER_STACK_TOP - 16);
+    proc_destroy(p);
+    return status;
+}
+
+void proc_selftest(void)
+{
+    uint32_t free0 = pmm_free_pages();
+    volatile uint32_t canary = 0x5a5a1234;   /* kernel registers survive the trip */
+    int bad = 0;
+
+    CHECK(run_words(prog_exit42, sizeof prog_exit42) != 42);
+    CHECK(run_words(prog_exit42, sizeof prog_exit42) != 42);        /* and again */
+    CHECK(run_words(prog_enosys_errno, sizeof prog_enosys_errno) != 38);
+    CHECK(run_words(prog_enosys_so, sizeof prog_enosys_so) != 1);
+    CHECK(canary != 0x5a5a1234);
+    CHECK(current_proc != 0);
+    CHECK(aspace_current() != aspace_kernel());
+    CHECK(pmm_free_pages() != free0);
+    printk("proc self-test: %s\n", bad ? "FAILED" : "ok");
+}

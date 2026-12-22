@@ -80,7 +80,7 @@ a crash.
 
 ## Not done yet
 
-- Entering user mode with an address space (M1 steps 2 to 5).
+- Loading real programs into a user space (M1 step 5).
 - Recycling contexts (a counter hands out 2^20 of them; nothing reuses one yet).
 - Uncached mappings through `vm_map` for the framebuffer and USB; guard pages.
 - Growable kernel heap on top of the page allocator.
