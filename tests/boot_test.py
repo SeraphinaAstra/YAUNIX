@@ -65,7 +65,7 @@ def after_takeover(megabytes):
 
             def type_line(text):
                 for ch in text:
-                    send("sendkey " + {" ": "spc"}.get(ch, ch))
+                    send("sendkey " + {" ": "spc", "/": "slash", ".": "dot"}.get(ch, ch))
                 send("sendkey ret")
 
             def log():
@@ -99,6 +99,17 @@ def after_takeover(megabytes):
             check("uaccess self-test", "uaccess self-test: ok" in log(), log())
             check("user write reaches the log", "uwrite ok" in log(), log())
             run("fuzz", "fuzz: ok")
+            check("initrd self-test", "initrd self-test: ok" in log(), log())
+            check("elf loader self-test", "elf self-test: ok" in log(), log())
+            run("run /init", "init: type a line")
+            type_line("hello yaunix")
+            check("init echoes what was typed", "init: you typed: hello yaunix" in log(), log())
+            check("init exits with status 0", "exited with status 0" in log(), log())
+            run("run /bin/badptr", "badptr ok")
+            run("run /bin/fault", "exited with status 131")
+            run("run /bin/illegal", "exited with status 135")
+            run("run /nothing", "run: /nothing: no such file")
+            run("run /etc/motd", "not an executable")
             run("panic", "halted.")
             check("backtrace has names", "kmain+0x" in log(), log())
         finally:

@@ -14,6 +14,8 @@ struct proc {
     struct aspace *as;                  /* NULL once the process has finished */
     struct kctx kctx;                   /* where proc_finish returns to */
     struct trapframe tf;                /* what user mode starts with */
+    uint32_t heap_base;                 /* first page above the program; brk(0) at the start */
+    uint32_t brk;                       /* the current break */
     int status;
     int running;
 };

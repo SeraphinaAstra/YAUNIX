@@ -1,4 +1,5 @@
 /* YAUNIX PowerPC kernel proper: a tiny prompt on the framebuffer and USB keyboard. */
+#include <yaunix/errno.h>
 #include "bootinfo.h"
 #include "console.h"
 #include "kheap.h"
@@ -10,7 +11,10 @@
 #include "pmm.h"
 #include "proc.h"
 #include "trap.h"
+#include "elf.h"
+#include "exec.h"
 #include "fuzz.h"
+#include "initrd.h"
 #include "uaccess.h"
 #include "vm.h"
 #include "version.h"
@@ -110,10 +114,52 @@ static int starts(const char *s, const char *prefix)
     return !*prefix;
 }
 
+/* run path [args]: load a program from the RAM filesystem and run it. */
+static void run_program(const char *rest)
+{
+    static char buf[64];
+    const char *argv[EXEC_MAX_ARGS];
+    int argc = 0, r;
+    unsigned n = 0;
+
+    while (*rest == ' ')
+        rest++;
+    if (!*rest) {
+        con_puts("usage: run path [args]\n");
+        return;
+    }
+    while (*rest && n < sizeof buf - 1) {
+        if (*rest == ' ') {
+            buf[n++] = 0;
+            while (*rest == ' ')
+                rest++;
+            continue;
+        }
+        if (n == 0 || buf[n - 1] == 0) {
+            if (argc == EXEC_MAX_ARGS)
+                break;
+            argv[argc++] = buf + n;
+        }
+        buf[n++] = *rest++;
+    }
+    buf[n] = 0;
+    r = exec_run(argv[0], argc, argv);
+    if (r == -ENOENT)
+        printk("run: %s: no such file\n", argv[0]);
+    else if (r == -ENOEXEC)
+        printk("run: %s: not an executable\n", argv[0]);
+    else if (r == -ENOMEM)
+        printk("run: out of memory\n");
+    else if (r < 0)
+        printk("run: %s: error %d\n", argv[0], -r);
+    else
+        printk("exited with status %d\n", r);
+}
+
 static void run(const char *cmd)
 {
     if (streq(cmd, "help"))
-        con_puts("help  ver  ls  cat  mem  vm  dmesg  dt  test  fuzz  crash  panic  exit\n");
+        con_puts("help  ver  ls  cat  mem  vm  dmesg  dt  test  fuzz  run  crash  panic  exit\n");
     else if (streq(cmd, "ver"))
         printk("YAUNIX ppc32, build " YAUNIX_VERSION "\n");
     else if (streq(cmd, "ls"))
@@ -134,7 +180,9 @@ static void run(const char *cmd)
         dmesg();
     else if (streq(cmd, "test"))
         printk_selftest(), pmm_selftest(), vm_selftest(), aspace_selftest(),
-            uaccess_selftest(), proc_selftest();
+            uaccess_selftest(), proc_selftest(), initrd_selftest(), elf_selftest();
+    else if (starts(cmd, "run"))
+        run_program(cmd + 3);
     else if (starts(cmd, "fuzz")) {            /* fuzz [seed [scale]] */
         uint32_t arg[2] = { 1, 1 };
         const char *s = cmd + 4;
@@ -179,6 +227,8 @@ void kmain(const struct bootinfo *from_boot)
         con_puts("no memory for the kernel heap\n");
     else if (ramfs_init())
         con_puts("no memory for the RAM filesystem\n");
+    else if (initrd_load(initrd_start, initrd_end - initrd_start) < 0)
+        con_puts("the RAM disk is damaged or memory ran out\n");
     usb_start();
     con_puts("# ");
     for (;;) {

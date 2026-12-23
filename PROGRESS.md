@@ -8,7 +8,7 @@ for the current milestone is in [TODO.md](TODO.md).
 | Milestone | State |
 |---|---|
 | **M0** netboots on the eMac, higher-half kernel, memory, USB keyboard | done |
-| **M1** the first user program | in progress: steps 1 to 4 of 7 (spec: [docs/USER.md](docs/USER.md), section 10) |
+| **M1** the first user program | in progress: steps 1 to 5 of 7 (spec: [docs/USER.md](docs/USER.md), section 10) |
 | **M2** boot chain split (loader and kernel as separate files) | not started |
 | **M3** many processes, C programs (mlibc) | not started |
 | **M4** a shell | not started |
@@ -16,7 +16,7 @@ for the current milestone is in [TODO.md](TODO.md).
 
 M1 steps: (1) address spaces, done; (2) enter and leave user mode, done;
 (3) user faults, done; (4) copy to and from user memory, `write`, `read`, done;
-(5) ELF loader, RAM disk, `run`; (6) `brk`; (7) docs.
+(5) ELF loader, RAM disk, `run`, the `user/` programs, done; (6) `brk`; (7) docs.
 
 ## Status
 
@@ -34,9 +34,10 @@ M1 steps: (1) address spaces, done; (2) enter and leave user mode, done;
 | User mode: hand-written programs enter with `rfi`, `sc` and `exit`, return to the prompt, `test` | works (256 and 768 MB) | not tried |
 | User faults kill the process: NULL store, illegal and privileged instructions, jumps and reads of kernel memory, write to read-only; the prompt survives | works (256 and 768 MB) | not tried |
 | Safe copy to and from user memory; `write` (screen and log) and `read` (errors only so far) | works (256 and 768 MB) | not tried |
+| RAM disk (cpio `newc`, built by `tools/mkinitrd.py`, linked into the kernel image) mounted in the RAM filesystem; ELF32 loader; `run /init`, `/bin/fault`, `/bin/badptr`, `/bin/illegal` | works (256 and 768 MB) | not tried |
 
 Everything from the hashed page table on has only been run in QEMU. The first
-real-hardware test of user mode comes after M1 step 5 (`run /init`). The thing
+real-hardware test of user mode is now possible (`run /init`). The thing
 to check there is that user mode cannot reach kernel RAM through the BATs.
 
 No userland or native compiler yet. A PowerPC port of mlibc exists and is under
@@ -88,6 +89,14 @@ here by date, newest last, so they do not clash with the milestones.
   scale 12), and its first version missed a deliberately planted uaccess bug
   until ranges were biased to page boundaries. `clang --analyze` found a double
   free in `vfs.c` (fixed).
+- **2026-12-23 (M1 step 5):** The RAM disk and the first real programs. `cpio`
+  reader (`fs/initrd.c`), `tools/mkinitrd.py`, the archive linked into the kernel
+  image, an ELF32 loader (`core/elf.c`) with the System V initial stack
+  (`core/exec.c`), and the `run` command. `user/` holds `crt0.S`, a linker script
+  and `init`, `fault`, `badptr` and `illegal`, built soft-float with no libc. The
+  boot test types a line into `/init` through the monitor and checks that it is
+  echoed, then kills three programs in the three ways. `ls`/`cat` now show the
+  RAM disk's files instead of two built-in ones.
 - **Side project:** the mlibc PowerPC port, developed in a separate fork. Pull
   request opened upstream on 2026-12-20.
 

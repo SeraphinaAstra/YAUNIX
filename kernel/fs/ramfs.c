@@ -4,6 +4,7 @@
 #include <libk/string.h>
 #include <stdint.h>
 #include "console.h"
+#include "kheap.h"
 #include "ramfs.h"
 
 extern vfs_node_t *g_vfs_root;    /* kernel/fs/vfs/vfs.c */
@@ -20,21 +21,6 @@ static ssize_t ram_read(vfs_node_t *node, unsigned int off, void *buf,
     return size;
 }
 
-/* Append a child to dir. data == NULL makes a directory. */
-static vfs_node_t *add(vfs_node_t *dir, char *name, const char *data)
-{
-    vfs_node_t *n = vfs_setupnode(name, data ? VFS_FILE : VFS_DIRECTORY, 0, 0, 0,
-                                  data ? strlen(data) : 0, (uintptr_t)data,
-                                  0, 0, 0, data ? ram_read : 0, 0, 0, 0, 0);
-    vfs_node_t **slot = &dir->dirlist;
-
-    while (*slot)
-        slot = &(*slot)->nextnode;
-    *slot = n;
-    n->parent = dir;
-    return n;
-}
-
 int ramfs_init(void)
 {
     /* vfs_setupnode does not check kmalloc, so this must run on a fresh heap */
@@ -43,14 +29,85 @@ int ramfs_init(void)
     if (!g_vfs_root)
         return -1;
     g_vfs_root->parent = g_vfs_root;
+    return 0;                  /* the files come from the RAM disk (initrd.c) */
+}
 
-    add(g_vfs_root, "README",
-        "YAUNIX: a small Unix-like system for PowerPC, forked from yanix.\n");
-    add(add(g_vfs_root, "etc", 0), "motd", "Welcome to YAUNIX.\n");
+/* ---- adding files from the RAM disk -------------------------------- */
+
+static char *dup_name(const char *s, unsigned len)
+{
+    char *d = kmalloc(len + 1);
+
+    if (d) {
+        memcpy(d, s, len);
+        d[len] = 0;
+    }
+    return d;
+}
+
+static vfs_node_t *child(vfs_node_t *dir, const char *name, unsigned len)
+{
+    for (vfs_node_t *n = dir->dirlist; n; n = n->nextnode)
+        if (strlen(n->name) == len && !memcmp(n->name, name, len))
+            return n;
     return 0;
 }
 
-static vfs_node_t *lookup(const char *path)
+/* Walk path from the root, making missing directories. Returns the node of the
+ * last component, created as a file of len bytes at data if data is set (and
+ * not there yet), otherwise as a directory. NULL: out of memory, or a clash. */
+static vfs_node_t *add_path(const char *path, const void *data, uint32_t len)
+{
+    vfs_node_t *dir = g_vfs_root, *n = 0;
+
+    while (*path == '/')
+        path++;
+    while (*path) {
+        unsigned l = 0;
+        int last;
+        char *name;
+
+        while (path[l] && path[l] != '/')
+            l++;
+        last = !path[l] || !path[l + 1];
+        n = child(dir, path, l);
+        if (n && (last ? data || n->type != VFS_DIRECTORY : n->type != VFS_DIRECTORY))
+            return 0;                                 /* a file where a directory is needed, or twice */
+        if (!n) {
+            name = dup_name(path, l);
+            if (!name)
+                return 0;
+            n = vfs_setupnode(name, last && data ? VFS_FILE : VFS_DIRECTORY, 0, 0, 0,
+                              last && data ? len : 0, last && data ? (uintptr_t)data : 0,
+                              0, 0, 0, last && data ? ram_read : 0, 0, 0, 0, 0);
+            if (!n)
+                return 0;
+            vfs_node_t **slot = &dir->dirlist;
+
+            while (*slot)
+                slot = &(*slot)->nextnode;
+            *slot = n;
+            n->parent = dir;
+        }
+        dir = n;
+        path += l;
+        while (*path == '/')
+            path++;
+    }
+    return n;
+}
+
+int ramfs_add_dir(const char *path)
+{
+    return add_path(path, 0, 0) ? 0 : -1;
+}
+
+int ramfs_add_file(const char *path, const void *data, uint32_t len)
+{
+    return data && add_path(path, data, len) ? 0 : -1;
+}
+
+static vfs_node_t *find_node(const char *path)
 {
     char abs[64];
     unsigned i = 0;
@@ -61,9 +118,12 @@ static vfs_node_t *lookup(const char *path)
     while (*path && i < sizeof abs - 1)
         abs[i++] = *path++;
     abs[i] = 0;
-    path = abs;
+    return vfs_find_path(abs);
+}
 
-    vfs_node_t *n = vfs_find_path(path);
+static vfs_node_t *lookup(const char *path)
+{
+    vfs_node_t *n = find_node(path);
 
     if (!n) {
         con_puts("no such file: ");
@@ -71,6 +131,19 @@ static vfs_node_t *lookup(const char *path)
         con_putc('\n');
     }
     return n;
+}
+
+int ramfs_image(const char *path, const uint8_t **data, uint32_t *len)
+{
+    vfs_node_t *n = find_node(path);
+
+    if (!n)
+        return -1;
+    if (n->type != VFS_FILE || n->read != ram_read)
+        return -2;                                    /* not a file in the RAM filesystem */
+    *data = (const uint8_t *)(uintptr_t)n->offset;
+    *len = n->filelength;
+    return 0;
 }
 
 void ramfs_ls(const char *path)

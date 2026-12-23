@@ -24,12 +24,13 @@ the short list for the current one.
       copy through the kernel's mapping; see docs/USER.md section 4)
 - [x] `write` (fd 1 and 2, to the screen and the log) and `read` (fd 0, polled).
       `read` is only tested for its errors so far; the keys come in step 5
-- [ ] ELF32 big-endian loader from the RAM filesystem, and the initial stack
-- [ ] RAM disk: a `cpio` reader mounted in the RAM filesystem (embedded in the
+- [x] ELF32 big-endian loader from the RAM filesystem, and the initial stack
+      (`core/elf.c`, `core/exec.c`; `run path [args]`)
+- [x] RAM disk: a `cpio` reader mounted in the RAM filesystem (embedded in the
       image until the loader split)
 - [ ] Syscall `brk` (step 6)
-- [ ] A tiny freestanding `init` built with clang, in the RAM disk
-- [ ] Tests: the QEMU boot test runs `init` and checks its output; a fault test
+- [x] A tiny freestanding `init` built with clang, in the RAM disk
+- [x] Tests: the QEMU boot test runs `init` and checks its output; a fault test
 
 ## Soon, can be done in any order
 

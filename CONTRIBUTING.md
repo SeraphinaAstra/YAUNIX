@@ -37,6 +37,16 @@ kernel (it must be the `-qemu` one, linked to load at address 0).
 GitHub Actions builds and tests every push and keeps `yaunix.elf` as a download.
 Pushing a tag such as `v0.1` also publishes it as a release.
 
+## User programs and the RAM disk
+
+`user/` holds the test programs (`user/<name>/<name>.c`, with `crt0.S`, `sys.h`
+for the system calls and `user.ld`). They are built with the same clang,
+soft-float and with no libc, and linked at `0x10000000`. `make` packs them,
+with the files in `initrd-root/`, into `build/initrd.cpio` using
+`tools/mkinitrd.py`, and that archive is linked into the kernel image. To add a
+program, add its name to `UPROGS` in the Makefile. To add a plain file, put it
+in `initrd-root/`. Both show up in `ls` and can be started with `run`.
+
 ## Netboot on an eMac
 
 Nothing is written to the Mac's disk.
@@ -79,6 +89,7 @@ At the YAUNIX prompt:
 | `dmesg` | Show the kernel message log |
 | `test` | Run the kernel self-tests |
 | `fuzz [seed [scale]]` | Randomised checks of address spaces, uaccess, system calls and user mode (see docs/FUZZ.md) |
+| `run path [args]` | Run a program from the RAM disk (`run /init`, `run /bin/fault`, ...) and print its exit status |
 | `panic` | Deliberate panic with a backtrace |
 | `vm` | Show the hashed page table's address and use |
 | `dt` | Show where the device tree copy is |

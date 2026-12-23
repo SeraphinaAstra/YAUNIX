@@ -230,13 +230,14 @@ stays in memory.
 tool is needed in CI. `build/initrd.cpio` is a Makefile target from `user/` and
 `initrd-root/`.
 
-**Where it comes from.** `bootinfo` gets `initrd_phys` and `initrd_size`
-(0 when there is none). Until the boot chain is split (M2) the boot stage
-embeds the archive in the image next to the kernel, like the kernel blob. After
-M2 the loader reads it. The kernel only ever looks at `bootinfo`, so nothing
-changes there. The archive's pages are reserved in the page allocator.
+**Where it comes from.** Until the boot chain is split (M2) the archive is
+linked into the kernel image (`fs/initrd_blob.S`, `.incbin` of
+`build/initrd.cpio`), so it needs no reserved pages and no `bootinfo` field.
+At M2 the loader reads it from the network or disk, passes `initrd_phys` and
+`initrd_size` in `bootinfo`, and the kernel reserves those pages; only the
+caller of `initrd_load` in `main.c` changes. *(Implemented in M1 step 5.)*
 
-The built-in files in `ramfs.c` (`README`, `etc/motd`) move into the RAM disk,
+The built-in files in `ramfs.c` (`README`, `etc/motd`) moved into the RAM disk (`initrd-root/`),
 and `ls` and `cat` keep working on the merged tree until M4.
 
 ## 8. User programs and their build

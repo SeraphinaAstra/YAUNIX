@@ -17,9 +17,9 @@ LDFLAGS := -m elf32ppc -static --gc-sections
 # and switches to it. Addresses are in kernel/arch/ppc/layout.h.
 KSRCS := arch/ppc/head.S arch/ppc/exc.S arch/ppc/usermode.S arch/ppc/trap.c arch/ppc/vm.c \
          core/main.c core/printk.c core/console.c core/panic.c \
-         core/proc.c core/syscall.c core/uaccess.c core/fuzz.c \
+         core/proc.c core/syscall.c core/uaccess.c core/fuzz.c core/elf.c core/exec.c \
          mm/pmm.c mm/kheap.c mm/linkedlist.c \
-         fs/ramfs.c fs/vfs.c \
+         fs/ramfs.c fs/vfs.c fs/initrd.c fs/initrd_blob.S \
          drivers/fb.c drivers/font.c drivers/usb.c \
          lib/string.c
 BSRCS := arch/ppc/boot/start.S arch/ppc/boot/mmu.S arch/ppc/boot/boot.c \
@@ -36,6 +36,32 @@ $(B)/%.o: kernel/%.c
 $(B)/%.o: kernel/%.S
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
+
+# The user programs: static, soft-float, no libc (docs/USER.md section 8), and the
+# RAM disk that holds them. The RAM disk is linked into the kernel image.
+UCFLAGS := -mcpu=7400 -mno-altivec -msoft-float -ffreestanding -nostdlib -nostdlibinc \
+           -fno-pic -fno-stack-protector -O2 -Wall -Wextra -Iabi
+UPROGS  := init fault badptr illegal
+UELFS   := $(addprefix $(B)/user/,$(addsuffix .elf,$(UPROGS)))
+$(B)/user/crt0.o: user/crt0.S
+	@mkdir -p $(@D)
+	$(CC) $(UCFLAGS) -c $< -o $@
+define UPROG
+$(B)/user/$(1).elf: user/$(1)/$(1).c user/sys.h user/user.ld $(B)/user/crt0.o
+	@mkdir -p $$(@D)
+	$(CC) $(UCFLAGS) -c $$< -o $(B)/user/$(1).o
+	$(LD) -m elf32ppc -static -z max-page-size=4096 -T user/user.ld $(B)/user/crt0.o $(B)/user/$(1).o -o $$@
+endef
+$(foreach p,$(UPROGS),$(eval $(call UPROG,$(p))))
+INITRD_FILES := $(shell find initrd-root -type f 2>/dev/null)
+$(B)/initrd.cpio: tools/mkinitrd.py $(INITRD_FILES) $(UELFS)
+	rm -rf $(B)/initrd-root
+	mkdir -p $(B)/initrd-root/bin
+	cp -r initrd-root/. $(B)/initrd-root/
+	cp $(B)/user/init.elf $(B)/initrd-root/init
+	for p in $(filter-out init,$(UPROGS)); do cp $(B)/user/$$p.elf $(B)/initrd-root/bin/$$p; done
+	python3 tools/mkinitrd.py $(B)/initrd-root $@
+$(B)/fs/initrd_blob.o: $(B)/initrd.cpio
 
 # Rewritten only when the commit changes, so `ver` is right without extra rebuilds.
 VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
