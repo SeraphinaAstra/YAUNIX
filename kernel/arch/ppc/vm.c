@@ -508,14 +508,19 @@ static uint32_t htab_word1(uint32_t vsid, uint32_t va)
 
         for (int i = 0; i < 8; i++)
             if (g[i * 2] == pte_word0(vsid, va, sec))
-                return g[i * 2 + 1] | 0x80000000u;   /* bit 31 only says "found" */
+                return g[i * 2 + 1];
     }
     return 0;
 }
 
 #define PP(w) ((w) & 3u)
 
-static uint32_t htab_count_ctx(uint32_t ctx)
+uint32_t vm_htab_lookup(struct aspace *as, uint32_t va)
+{
+    return htab_word1(vsid_of(as, va), va);
+}
+
+uint32_t vm_htab_count_ctx(uint32_t ctx)
 {
     uint32_t n = 0;
 
@@ -621,13 +626,13 @@ void aspace_selftest(void)
 
     /* destroy gives back every frame (a's two, b's one) and the hashed entries,
      * also for a space that is still active */
-    FAIL_IF(!htab_count_ctx(ca) || !htab_count_ctx(cb));
+    FAIL_IF(!vm_htab_count_ctx(ca) || !vm_htab_count_ctx(cb));
     aspace_activate(0);
     aspace_destroy(a);
     aspace_activate(b);
     aspace_destroy(b);
     FAIL_IF(aspace_current() != aspace_kernel());
-    FAIL_IF(htab_count_ctx(ca) || htab_count_ctx(cb));
+    FAIL_IF(vm_htab_count_ctx(ca) || vm_htab_count_ctx(cb));
     FAIL_IF(pmm_free_pages() != free0);
     FAIL_IF(vm_htab_used() != used0);
     printk("aspace self-test: %s\n", bad ? "FAILED" : "ok");

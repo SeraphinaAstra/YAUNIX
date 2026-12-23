@@ -78,6 +78,7 @@ At the YAUNIX prompt:
 | `mem` | Test the kernel heap |
 | `dmesg` | Show the kernel message log |
 | `test` | Run the kernel self-tests |
+| `fuzz [seed [scale]]` | Randomised checks of address spaces, uaccess, system calls and user mode (see docs/FUZZ.md) |
 | `panic` | Deliberate panic with a backtrace |
 | `vm` | Show the hashed page table's address and use |
 | `dt` | Show where the device tree copy is |

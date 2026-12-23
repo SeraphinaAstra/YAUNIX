@@ -67,6 +67,10 @@ extern int (*vm_fault_hook)(uint32_t page, int write);
 
 uint32_t vm_htab_phys(void);
 uint32_t vm_htab_used(void);
+/* For the tests: the second word of the hashed entry for va in as, 0 if there is
+ * none (PP is its low two bits); and how many entries belong to context ctx. */
+uint32_t vm_htab_lookup(struct aspace *as, uint32_t va);
+uint32_t vm_htab_count_ctx(uint32_t ctx);
 void vm_selftest(void);
 void aspace_selftest(void);
 

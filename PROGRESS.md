@@ -80,6 +80,14 @@ here by date, newest last, so they do not clash with the milestones.
   process structure, `proc_finish` returning to the prompt. User faults kill the
   process instead of the kernel. Safe copy to and from user memory, and the
   `write` and `read` system calls.
+- **2026-12-23 (M1):** Verification before step 5. The self-tests share one
+  `FAIL_IF` macro. New `fuzz` command ([docs/FUZZ.md](docs/FUZZ.md)): two user
+  spaces against a shadow table, uaccess, the system call entry, and random user
+  programs after which the kernel's registers, BATs, vectors and text must be
+  unchanged. It found nothing in steps 1 to 4 (seeds 1, 9, 777 and 4242, up to
+  scale 12), and its first version missed a deliberately planted uaccess bug
+  until ranges were biased to page boundaries. `clang --analyze` found a double
+  free in `vfs.c` (fixed).
 - **Side project:** the mlibc PowerPC port, developed in a separate fork. Pull
   request opened upstream on 2026-12-20.
 

@@ -31,6 +31,10 @@ int proc_map_bytes(struct proc *p, uint32_t va, const void *src, uint32_t len, u
 /* Run p in user mode from entry with stack pointer sp, until it exits or is
  * killed. Returns the exit status. The address space is gone afterwards. */
 int proc_enter(struct proc *p, uint32_t entry, uint32_t sp);
+/* The same, starting with the registers in regs (NULL: all zero). srr0, srr1 and
+ * r1 are always set from entry, MSR_USER and sp. For the fuzzer. */
+int proc_enter_regs(struct proc *p, uint32_t entry, uint32_t sp, const struct trapframe *regs);
+extern int proc_verbose;                /* 0 silences the "killed" message */
 /* End the running process: destroy its space and return from proc_enter. */
 _Noreturn void proc_finish(int status);
 /* A fault from user mode that could not be repaired: print what happened and

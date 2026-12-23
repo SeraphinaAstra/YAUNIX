@@ -280,8 +280,7 @@ vfs_node_t *_vfs_open(const char *path, int flags, int mode)
 			if (ret == -1)
 			{
 				kfree(node);
-				kfree(newpath);
-				node = NULL;
+				node = NULL;                 /* newpath is freed just below */
 			}
 
 			kfree(newpath);

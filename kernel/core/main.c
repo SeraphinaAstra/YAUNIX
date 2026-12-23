@@ -10,6 +10,7 @@
 #include "pmm.h"
 #include "proc.h"
 #include "trap.h"
+#include "fuzz.h"
 #include "uaccess.h"
 #include "vm.h"
 #include "version.h"
@@ -112,7 +113,7 @@ static int starts(const char *s, const char *prefix)
 static void run(const char *cmd)
 {
     if (streq(cmd, "help"))
-        con_puts("help  ver  ls  cat  mem  vm  dmesg  dt  test  crash  panic  exit\n");
+        con_puts("help  ver  ls  cat  mem  vm  dmesg  dt  test  fuzz  crash  panic  exit\n");
     else if (streq(cmd, "ver"))
         printk("YAUNIX ppc32, build " YAUNIX_VERSION "\n");
     else if (streq(cmd, "ls"))
@@ -134,7 +135,19 @@ static void run(const char *cmd)
     else if (streq(cmd, "test"))
         printk_selftest(), pmm_selftest(), vm_selftest(), aspace_selftest(),
             uaccess_selftest(), proc_selftest();
-    else if (streq(cmd, "panic"))
+    else if (starts(cmd, "fuzz")) {            /* fuzz [seed [scale]] */
+        uint32_t arg[2] = { 1, 1 };
+        const char *s = cmd + 4;
+
+        for (int k = 0; k < 2; k++) {
+            while (*s == ' ')
+                s++;
+            if (*s >= '0' && *s <= '9')
+                for (arg[k] = 0; *s >= '0' && *s <= '9'; s++)
+                    arg[k] = arg[k] * 10 + (*s - '0');
+        }
+        fuzz(arg[0], arg[1]);
+    } else if (streq(cmd, "panic"))
         panic("requested from the prompt");
     else if (streq(cmd, "crash"))
         __asm__ volatile("trap");

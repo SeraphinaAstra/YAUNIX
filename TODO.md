@@ -10,6 +10,9 @@ the short list for the current one.
 - [x] Per-process address space: segment registers and user VSIDs, and one
       software page table per space (`struct aspace` in `vm.c`; kernel pages
       now PP `00`/`11`). Not seen on the eMac yet
+- [ ] `vfs.c` open: the trailing-slash test `newpath[strlen(newpath)]` is always
+      NUL (should be `strlen - 1`); found by reading while fixing a double free
+- [ ] Fuzz model: add `brk` with step 6, and processes and interrupts at M2/M5
 - [ ] Recycle address-space contexts (a counter hands out 2^20; none is reused)
 - [x] User mode entry and exit (`rfi` with PR set), the `sc` vector and a
       dispatch table with `exit` (`usermode.S`, `proc.c`, `syscall.c`). Not seen

@@ -92,13 +92,22 @@ int proc_map_bytes(struct proc *p, uint32_t va, const void *src, uint32_t len, u
     return 0;
 }
 
+int proc_verbose = 1;
+
 int proc_enter(struct proc *p, uint32_t entry, uint32_t sp)
+{
+    return proc_enter_regs(p, entry, sp, 0);
+}
+
+int proc_enter_regs(struct proc *p, uint32_t entry, uint32_t sp, const struct trapframe *regs)
 {
     int status;
 
     if (current_proc || !p->as)
         panic("proc_enter: a process is already running, or this one has finished");
     memset(&p->tf, 0, sizeof p->tf);
+    if (regs)
+        p->tf = *regs;
     p->tf.srr0 = entry;
     p->tf.srr1 = MSR_USER;
     p->tf.gpr[1] = sp & ~15u;
@@ -137,8 +146,9 @@ _Noreturn void proc_fault(const struct trapframe *tf)
     case 0x800: what = "floating point not available"; break;
     default:    what = "exception"; break;
     }
-    printk("process %d killed: %s (vector %x) at pc=%08x addr=%08x\n",
-           current_proc ? current_proc->pid : 0, what, tf->vec, tf->srr0, addr);
+    if (proc_verbose)
+        printk("process %d killed: %s (vector %x) at pc=%08x addr=%08x\n",
+               current_proc ? current_proc->pid : 0, what, tf->vec, tf->srr0, addr);
     proc_finish(0x80 | (tf->vec >> 8));
 }
 
