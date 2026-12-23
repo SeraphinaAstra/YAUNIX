@@ -1,5 +1,7 @@
 # YAUNIX
 
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/SeraphinaAstra/YAUNIX)
+
 A UNIX for PowerPC Macs, developed on an eMac G4. YAUNIX began as a fork of
 [yanix](https://github.com/RobbeDGreef/yanix) by Robbe De Greef and is now
 heading its own way.
