@@ -7,6 +7,7 @@
 #include "pmm.h"
 #include "printk.h"
 #include "proc.h"
+#include "selftest.h"
 #include "string.h"
 #include "trap.h"
 
@@ -143,8 +144,6 @@ _Noreturn void proc_fault(const struct trapframe *tf)
 
 /* ---- self-test ------------------------------------------------------- */
 
-#define CHECK(c) do { if (c) { printk("proc self-test: line %d: %s\n", __LINE__, #c); bad = 1; } } while (0)
-
 static const uint32_t prog_exit42[] = {
     0x38000001,                      /* li r0, 1       exit */
     0x3860002a,                      /* li r3, 42 */
@@ -257,42 +256,43 @@ void proc_selftest(void)
 {
     uint32_t free0 = pmm_free_pages(), kpa = pmm_alloc(1);
     volatile uint32_t canary = 0x5a5a1234;   /* kernel registers survive the trip */
+    const char *test_name = "proc self-test";
     int bad = 0;
 
-    CHECK(run_words(prog_exit42, sizeof prog_exit42, VM_WRITE) != 42);
-    CHECK(run_words(prog_exit42, sizeof prog_exit42, VM_WRITE) != 42);   /* and again */
-    CHECK(run_words(prog_enosys_errno, sizeof prog_enosys_errno, VM_WRITE) != 38);
-    CHECK(run_words(prog_enosys_so, sizeof prog_enosys_so, VM_WRITE) != 1);
+    FAIL_IF(run_words(prog_exit42, sizeof prog_exit42, VM_WRITE) != 42);
+    FAIL_IF(run_words(prog_exit42, sizeof prog_exit42, VM_WRITE) != 42);   /* and again */
+    FAIL_IF(run_words(prog_enosys_errno, sizeof prog_enosys_errno, VM_WRITE) != 38);
+    FAIL_IF(run_words(prog_enosys_so, sizeof prog_enosys_so, VM_WRITE) != 1);
 
     /* user faults kill the process, not the kernel; the next program still runs.
      * Status is 0x80 | vector >> 8: 0x83 for DSI, 0x84 for ISI, 0x87 for program. */
-    CHECK(!kpa || vm_map(TEST_KPAGE, kpa, 1, VM_WRITE) != 0);
-    CHECK(run_words(prog_store_null, sizeof prog_store_null, VM_WRITE) != 0x83);
-    CHECK(run_words(prog_exit42, sizeof prog_exit42, VM_WRITE) != 42);
-    CHECK(run_words(prog_illegal, sizeof prog_illegal, VM_WRITE) != 0x87);
-    CHECK(run_words(prog_privileged, sizeof prog_privileged, VM_WRITE) != 0x87);
-    CHECK(run_words(prog_jump_kernel, sizeof prog_jump_kernel, VM_WRITE) != 0x84);
-    CHECK(run_words(prog_jump_kpage, sizeof prog_jump_kpage, VM_WRITE) != 0x84);
-    CHECK(run_words(prog_read_ram, sizeof prog_read_ram, VM_WRITE) != 0x83);
-    CHECK(run_words(prog_read_kpage, sizeof prog_read_kpage, VM_WRITE) != 0x83);
-    CHECK(run_words(prog_write_kpage, sizeof prog_write_kpage, VM_WRITE) != 0x83);
-    CHECK(run_words(prog_write_ro, sizeof prog_write_ro, 0) != 0x83);
-    CHECK(run_words(prog_exit42, sizeof prog_exit42, VM_WRITE) != 42);
+    FAIL_IF(!kpa || vm_map(TEST_KPAGE, kpa, 1, VM_WRITE) != 0);
+    FAIL_IF(run_words(prog_store_null, sizeof prog_store_null, VM_WRITE) != 0x83);
+    FAIL_IF(run_words(prog_exit42, sizeof prog_exit42, VM_WRITE) != 42);
+    FAIL_IF(run_words(prog_illegal, sizeof prog_illegal, VM_WRITE) != 0x87);
+    FAIL_IF(run_words(prog_privileged, sizeof prog_privileged, VM_WRITE) != 0x87);
+    FAIL_IF(run_words(prog_jump_kernel, sizeof prog_jump_kernel, VM_WRITE) != 0x84);
+    FAIL_IF(run_words(prog_jump_kpage, sizeof prog_jump_kpage, VM_WRITE) != 0x84);
+    FAIL_IF(run_words(prog_read_ram, sizeof prog_read_ram, VM_WRITE) != 0x83);
+    FAIL_IF(run_words(prog_read_kpage, sizeof prog_read_kpage, VM_WRITE) != 0x83);
+    FAIL_IF(run_words(prog_write_kpage, sizeof prog_write_kpage, VM_WRITE) != 0x83);
+    FAIL_IF(run_words(prog_write_ro, sizeof prog_write_ro, 0) != 0x83);
+    FAIL_IF(run_words(prog_exit42, sizeof prog_exit42, VM_WRITE) != 42);
 
     /* write and read: results and errors come back in r3 */
-    CHECK(run_words(prog_write_ok, sizeof prog_write_ok, VM_WRITE) != 10);
-    CHECK(run_words(prog_write_efault, sizeof prog_write_efault, VM_WRITE) != 14);
-    CHECK(run_words(prog_write_kernel, sizeof prog_write_kernel, VM_WRITE) != 14);
-    CHECK(run_words(prog_write_ebadf, sizeof prog_write_ebadf, VM_WRITE) != 9);
-    CHECK(run_words(prog_read_efault, sizeof prog_read_efault, VM_WRITE) != 14);
-    CHECK(run_words(prog_read_ebadf, sizeof prog_read_ebadf, VM_WRITE) != 9);
-    CHECK(run_words(prog_read_zero, sizeof prog_read_zero, VM_WRITE) != 0);
-    CHECK(kpa && vm_unmap(TEST_KPAGE, 1) != 0);
-    CHECK(kpa && pmm_free(kpa, 1) != 0);
+    FAIL_IF(run_words(prog_write_ok, sizeof prog_write_ok, VM_WRITE) != 10);
+    FAIL_IF(run_words(prog_write_efault, sizeof prog_write_efault, VM_WRITE) != 14);
+    FAIL_IF(run_words(prog_write_kernel, sizeof prog_write_kernel, VM_WRITE) != 14);
+    FAIL_IF(run_words(prog_write_ebadf, sizeof prog_write_ebadf, VM_WRITE) != 9);
+    FAIL_IF(run_words(prog_read_efault, sizeof prog_read_efault, VM_WRITE) != 14);
+    FAIL_IF(run_words(prog_read_ebadf, sizeof prog_read_ebadf, VM_WRITE) != 9);
+    FAIL_IF(run_words(prog_read_zero, sizeof prog_read_zero, VM_WRITE) != 0);
+    FAIL_IF(kpa && vm_unmap(TEST_KPAGE, 1) != 0);
+    FAIL_IF(kpa && pmm_free(kpa, 1) != 0);
 
-    CHECK(canary != 0x5a5a1234);
-    CHECK(current_proc != 0);
-    CHECK(aspace_current() != aspace_kernel());
-    CHECK(pmm_free_pages() != free0);
+    FAIL_IF(canary != 0x5a5a1234);
+    FAIL_IF(current_proc != 0);
+    FAIL_IF(aspace_current() != aspace_kernel());
+    FAIL_IF(pmm_free_pages() != free0);
     printk("proc self-test: %s\n", bad ? "FAILED" : "ok");
 }

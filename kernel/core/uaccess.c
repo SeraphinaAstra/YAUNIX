@@ -5,6 +5,7 @@
 #include "pmm.h"
 #include "printk.h"
 #include "proc.h"
+#include "selftest.h"
 #include "string.h"
 #include "uaccess.h"
 #include "vm.h"
@@ -93,8 +94,6 @@ int strncpy_from_user(char *dst, uint32_t src, uint32_t max)
 
 /* ---- self-test ------------------------------------------------------- */
 
-#define CHECK(c) do { if (c) { printk("uaccess self-test: line %d: %s\n", __LINE__, #c); bad = 1; } } while (0)
-
 static uint8_t blank[2 * PAGE_SIZE];
 
 /* Pages: 0x10000000 and 0x10001000 writable, a hole at 0x10002000, and a
@@ -105,6 +104,7 @@ void uaccess_selftest(void)
     struct proc *p = proc_create();
     uint8_t src[64], dst[64];
     char s[16];
+    const char *test_name = "uaccess self-test";
     int bad = 0;
 
     if (!p || proc_map_bytes(p, 0x10000000, blank, sizeof blank, VM_WRITE) ||
@@ -118,53 +118,53 @@ void uaccess_selftest(void)
         src[i] = i + 1;
 
     /* across a page boundary */
-    CHECK(copy_to_user(0x10000ff0, src, 32) != 0);
+    FAIL_IF(copy_to_user(0x10000ff0, src, 32) != 0);
     memset(dst, 0, sizeof dst);
-    CHECK(copy_from_user(dst, 0x10000ff0, 32) != 0);
-    CHECK(memcmp(dst, src, 32) != 0);
+    FAIL_IF(copy_from_user(dst, 0x10000ff0, 32) != 0);
+    FAIL_IF(memcmp(dst, src, 32) != 0);
 
     /* into the hole: nothing is copied, in either direction */
     memset(dst, 0xaa, sizeof dst);
-    CHECK(copy_from_user(dst, 0x10001ff0, 32) != -EFAULT);
-    CHECK(dst[0] != 0xaa);
-    CHECK(copy_to_user(0x10001ff0, src, 32) != -EFAULT);
-    CHECK(copy_from_user(dst, 0x10001ff0, 16) != 0);
-    CHECK(dst[0] != 0 || dst[15] != 0);                      /* still the blank page */
+    FAIL_IF(copy_from_user(dst, 0x10001ff0, 32) != -EFAULT);
+    FAIL_IF(dst[0] != 0xaa);
+    FAIL_IF(copy_to_user(0x10001ff0, src, 32) != -EFAULT);
+    FAIL_IF(copy_from_user(dst, 0x10001ff0, 16) != 0);
+    FAIL_IF(dst[0] != 0 || dst[15] != 0);                      /* still the blank page */
 
     /* read-only page: reading is fine, writing is not */
-    CHECK(copy_from_user(dst, 0x10003000, 8) != 0);
-    CHECK(copy_to_user(0x10003000, src, 8) != -EFAULT);
+    FAIL_IF(copy_from_user(dst, 0x10003000, 8) != 0);
+    FAIL_IF(copy_to_user(0x10003000, src, 8) != -EFAULT);
 
     /* addresses that are never valid; zero length is always fine */
-    CHECK(copy_from_user(dst, 0, 4) != -EFAULT);
-    CHECK(copy_from_user(dst, 0xffc, 4) != -EFAULT);         /* below 64 KB */
-    CHECK(copy_from_user(dst, 0xdead0000, 16) != -EFAULT);
-    CHECK(copy_from_user(dst, 0xc0000000, 16) != -EFAULT);   /* kernel RAM */
-    CHECK(copy_from_user(dst, 0xf0000000, 16) != -EFAULT);
-    CHECK(copy_from_user(dst, 0xbffffff0, 0x20) != -EFAULT); /* runs past the end */
-    CHECK(copy_from_user(dst, 0xfffffff8, 16) != -EFAULT);   /* wraps */
-    CHECK(copy_from_user(dst, 0x10000000, 0xffffffff) != -EFAULT);
-    CHECK(copy_from_user(dst, 0xdead0000, 0) != 0);
-    CHECK(user_range_ok(0x10000000, 8192, 1) != 0);
-    CHECK(user_range_ok(0x10000000, 8193, 1) != -EFAULT);
+    FAIL_IF(copy_from_user(dst, 0, 4) != -EFAULT);
+    FAIL_IF(copy_from_user(dst, 0xffc, 4) != -EFAULT);         /* below 64 KB */
+    FAIL_IF(copy_from_user(dst, 0xdead0000, 16) != -EFAULT);
+    FAIL_IF(copy_from_user(dst, 0xc0000000, 16) != -EFAULT);   /* kernel RAM */
+    FAIL_IF(copy_from_user(dst, 0xf0000000, 16) != -EFAULT);
+    FAIL_IF(copy_from_user(dst, 0xbffffff0, 0x20) != -EFAULT); /* runs past the end */
+    FAIL_IF(copy_from_user(dst, 0xfffffff8, 16) != -EFAULT);   /* wraps */
+    FAIL_IF(copy_from_user(dst, 0x10000000, 0xffffffff) != -EFAULT);
+    FAIL_IF(copy_from_user(dst, 0xdead0000, 0) != 0);
+    FAIL_IF(user_range_ok(0x10000000, 8192, 1) != 0);
+    FAIL_IF(user_range_ok(0x10000000, 8193, 1) != -EFAULT);
 
     /* strings */
-    CHECK(copy_to_user(0x10000100, "hello", 6) != 0);
-    CHECK(strncpy_from_user(s, 0x10000100, sizeof s) != 0 || strcmp(s, "hello") != 0);
-    CHECK(strncpy_from_user(s, 0x10000100, 5) != -ERANGE);   /* no room for the NUL */
-    CHECK(strncpy_from_user(s, 0x10000100, 6) != 0);
-    CHECK(copy_to_user(0x10001ffe, "ab", 2) != 0);           /* runs into the hole */
-    CHECK(strncpy_from_user(s, 0x10001ffe, sizeof s) != -EFAULT);
-    CHECK(copy_to_user(0x10001ffe, "a", 2) != 0);            /* NUL before the hole */
-    CHECK(strncpy_from_user(s, 0x10001ffe, sizeof s) != 0 || strcmp(s, "a") != 0);
-    CHECK(strncpy_from_user(s, 0xdead0000, sizeof s) != -EFAULT);
+    FAIL_IF(copy_to_user(0x10000100, "hello", 6) != 0);
+    FAIL_IF(strncpy_from_user(s, 0x10000100, sizeof s) != 0 || strcmp(s, "hello") != 0);
+    FAIL_IF(strncpy_from_user(s, 0x10000100, 5) != -ERANGE);   /* no room for the NUL */
+    FAIL_IF(strncpy_from_user(s, 0x10000100, 6) != 0);
+    FAIL_IF(copy_to_user(0x10001ffe, "ab", 2) != 0);           /* runs into the hole */
+    FAIL_IF(strncpy_from_user(s, 0x10001ffe, sizeof s) != -EFAULT);
+    FAIL_IF(copy_to_user(0x10001ffe, "a", 2) != 0);            /* NUL before the hole */
+    FAIL_IF(strncpy_from_user(s, 0x10001ffe, sizeof s) != 0 || strcmp(s, "a") != 0);
+    FAIL_IF(strncpy_from_user(s, 0xdead0000, sizeof s) != -EFAULT);
 
     /* with no process nothing is reachable */
     current_proc = 0;
-    CHECK(copy_from_user(dst, 0x10000000, 4) != -EFAULT);
-    CHECK(strncpy_from_user(s, 0x10000000, sizeof s) != -EFAULT);
+    FAIL_IF(copy_from_user(dst, 0x10000000, 4) != -EFAULT);
+    FAIL_IF(strncpy_from_user(s, 0x10000000, sizeof s) != -EFAULT);
 
     proc_destroy(p);
-    CHECK(pmm_free_pages() != free0);
+    FAIL_IF(pmm_free_pages() != free0);
     printk("uaccess self-test: %s\n", bad ? "FAILED" : "ok");
 }

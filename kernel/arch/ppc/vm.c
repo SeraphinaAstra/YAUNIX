@@ -16,6 +16,7 @@
 #include "kheap.h"
 #include "pmm.h"
 #include "printk.h"
+#include "selftest.h"
 #include "vm.h"
 
 #define HTAB_BYTES   (256u * 1024)     /* 4096 groups of 8 entries */
@@ -434,13 +435,11 @@ static int test_hook(uint32_t page, int write)
     return 0;
 }
 
-/* Say which check failed, not just that one did. */
-#define CHECK(c) do { if (c) { printk("vm self-test: line %d: %s\n", __LINE__, #c); bad = 1; } } while (0)
-
 void vm_selftest(void)
 {
     uint32_t free0 = pmm_free_pages(), used0 = vm_htab_used(), pa[8] = { 0 };
     volatile uint32_t *v = (volatile uint32_t *)VM_BASE;
+    const char *test_name = "vm self-test";
     int bad = 0;
 
     if (!kas.pgdir) {
@@ -449,7 +448,7 @@ void vm_selftest(void)
     }
     for (int i = 0; i < 8; i++) {
         pa[i] = pmm_alloc(1);
-        CHECK(!pa[i]);
+        FAIL_IF(!pa[i]);
     }
     if (bad) {
         printk("vm self-test: FAILED (out of memory)\n");
@@ -458,44 +457,44 @@ void vm_selftest(void)
 
     /* scattered physical pages behind consecutive virtual ones */
     for (int i = 0; i < 8; i++)
-        CHECK(vm_map(VM_BASE + i * PAGE_SIZE, pa[i], 1, VM_WRITE) != 0);
-    CHECK(vm_map(VM_BASE, pa[1], 1, VM_WRITE) != -1);        /* double map refused */
+        FAIL_IF(vm_map(VM_BASE + i * PAGE_SIZE, pa[i], 1, VM_WRITE) != 0);
+    FAIL_IF(vm_map(VM_BASE, pa[1], 1, VM_WRITE) != -1);        /* double map refused */
     for (int i = 0; i < 8; i++)
         v[i * 1024] = 0x1000 + i;                            /* DSI, fill, retry */
     for (int i = 0; i < 8; i++)
-        CHECK(*(volatile uint32_t *)phys_to_virt(pa[i]) != 0x1000u + i);
+        FAIL_IF(*(volatile uint32_t *)phys_to_virt(pa[i]) != 0x1000u + i);
     for (int i = 0; i < 8; i++)
-        CHECK(vm_resolve(VM_BASE + i * PAGE_SIZE + 12) != pa[i] + 12);
-    CHECK(vm_resolve(VM_BASE + 0x200000) != 0);
+        FAIL_IF(vm_resolve(VM_BASE + i * PAGE_SIZE + 12) != pa[i] + 12);
+    FAIL_IF(vm_resolve(VM_BASE + 0x200000) != 0);
 
     /* read-only: reads work, a write faults, the hook unprotects, it retries */
     vm_fault_hook = test_hook;
     hook_calls = 0;
-    CHECK(vm_protect(VM_BASE + 0x1000, 1, 0) != 0);
-    CHECK(v[1024] != 0x1001);
-    CHECK(hook_calls != 0);
+    FAIL_IF(vm_protect(VM_BASE + 0x1000, 1, 0) != 0);
+    FAIL_IF(v[1024] != 0x1001);
+    FAIL_IF(hook_calls != 0);
     v[1024] = 0xbeef;
-    CHECK(hook_calls != 1);
-    CHECK(*(volatile uint32_t *)phys_to_virt(pa[1]) != 0xbeef);
+    FAIL_IF(hook_calls != 1);
+    FAIL_IF(*(volatile uint32_t *)phys_to_virt(pa[1]) != 0xbeef);
 
     /* an unmapped page: the hook maps it on the first touch */
-    CHECK(v[0x100000 / 4] != 0);
-    CHECK(hook_calls != 2);
+    FAIL_IF(v[0x100000 / 4] != 0);
+    FAIL_IF(hook_calls != 2);
     uint32_t demand = vm_resolve(VM_BASE + 0x100000);
 
-    CHECK(!demand);
+    FAIL_IF(!demand);
     vm_fault_hook = 0;
 
     /* take it all down again; nothing may be left behind */
-    CHECK(vm_unmap(VM_BASE, 8) != 0);
-    CHECK(vm_unmap(VM_BASE + 0x100000, 1) != 0);
-    CHECK(vm_unmap(VM_BASE, 1) != -1);                       /* already gone */
-    CHECK(vm_resolve(VM_BASE) != 0);
+    FAIL_IF(vm_unmap(VM_BASE, 8) != 0);
+    FAIL_IF(vm_unmap(VM_BASE + 0x100000, 1) != 0);
+    FAIL_IF(vm_unmap(VM_BASE, 1) != -1);                       /* already gone */
+    FAIL_IF(vm_resolve(VM_BASE) != 0);
     for (int i = 0; i < 8; i++)
-        CHECK(pmm_free(pa[i], 1) != 0);
-    CHECK(demand && pmm_free(demand, 1) != 0);
-    CHECK(pmm_free_pages() != free0);
-    CHECK(vm_htab_used() != used0);
+        FAIL_IF(pmm_free(pa[i], 1) != 0);
+    FAIL_IF(demand && pmm_free(demand, 1) != 0);
+    FAIL_IF(pmm_free_pages() != free0);
+    FAIL_IF(vm_htab_used() != used0);
     printk("vm self-test: %s\n", bad ? "FAILED" : "ok");
 }
 
@@ -536,6 +535,7 @@ void aspace_selftest(void)
     volatile uint32_t *kv = (volatile uint32_t *)(VM_BASE + 0x200000);
     struct aspace *a, *b;
     uint32_t ca, cb, w;
+    const char *test_name = "aspace self-test";
     int bad = 0;
 
     if (!kas.pgdir) {
@@ -558,77 +558,77 @@ void aspace_selftest(void)
     }
     ca = a->ctx;
     cb = b->ctx;
-    CHECK(!ca || !cb || ca == cb);
+    FAIL_IF(!ca || !cb || ca == cb);
     *(volatile uint32_t *)phys_to_virt(pa1) = 0x11111111;
     *(volatile uint32_t *)phys_to_virt(pa2) = 0x22222222;
     *(volatile uint32_t *)phys_to_virt(pa3) = 0x33333333;
 
     /* limits: not below 64 KB, not into the kernel, not across the end, and no
      * user pages in the kernel space */
-    CHECK(aspace_map(a, 0x1000, pa1, 1, VM_WRITE) != -1);
-    CHECK(aspace_map(a, USER_END, pa1, 1, VM_WRITE) != -1);
-    CHECK(aspace_map(a, USER_END - PAGE_SIZE, pa1, 2, VM_WRITE) != -1);
-    CHECK(vm_map(VM_BASE + 0x300000, pa1, 1, VM_WRITE | VM_USER) != -1);
+    FAIL_IF(aspace_map(a, 0x1000, pa1, 1, VM_WRITE) != -1);
+    FAIL_IF(aspace_map(a, USER_END, pa1, 1, VM_WRITE) != -1);
+    FAIL_IF(aspace_map(a, USER_END - PAGE_SIZE, pa1, 2, VM_WRITE) != -1);
+    FAIL_IF(vm_map(VM_BASE + 0x300000, pa1, 1, VM_WRITE | VM_USER) != -1);
 
     /* the same address, two different pages */
-    CHECK(aspace_map(a, 0x10000000, pa1, 1, VM_WRITE) != 0);
-    CHECK(aspace_map(b, 0x10000000, pa2, 1, VM_WRITE) != 0);
-    CHECK(aspace_map(a, 0x10001000, pa3, 1, 0) != 0);        /* read-only */
-    CHECK(aspace_resolve(a, 0x10000010) != pa1 + 0x10);
-    CHECK(aspace_resolve(b, 0x10000010) != pa2 + 0x10);
-    CHECK(aspace_resolve(a, 0x10002000) != 0);
-    CHECK(aspace_resolve(b, 0x10001000) != 0);
+    FAIL_IF(aspace_map(a, 0x10000000, pa1, 1, VM_WRITE) != 0);
+    FAIL_IF(aspace_map(b, 0x10000000, pa2, 1, VM_WRITE) != 0);
+    FAIL_IF(aspace_map(a, 0x10001000, pa3, 1, 0) != 0);        /* read-only */
+    FAIL_IF(aspace_resolve(a, 0x10000010) != pa1 + 0x10);
+    FAIL_IF(aspace_resolve(b, 0x10000010) != pa2 + 0x10);
+    FAIL_IF(aspace_resolve(a, 0x10002000) != 0);
+    FAIL_IF(aspace_resolve(b, 0x10001000) != 0);
 
     aspace_activate(a);
-    CHECK(aspace_current() != a);
-    CHECK(u[0] != 0x11111111);                               /* DSI, fill from a's table */
-    CHECK(u[1024] != 0x33333333);
+    FAIL_IF(aspace_current() != a);
+    FAIL_IF(u[0] != 0x11111111);                               /* DSI, fill from a's table */
+    FAIL_IF(u[1024] != 0x33333333);
     w = htab_word1(a->ctx * 16 + 1, 0x10000000);
-    CHECK(!w || PP(w) != 2);                                 /* user rw */
+    FAIL_IF(!w || PP(w) != 2);                                 /* user rw */
     w = htab_word1(a->ctx * 16 + 1, 0x10001000);
-    CHECK(!w || PP(w) != 3);                                 /* user read-only */
+    FAIL_IF(!w || PP(w) != 3);                                 /* user read-only */
 
     aspace_activate(b);
-    CHECK(u[0] != 0x22222222);
+    FAIL_IF(u[0] != 0x22222222);
     u[0] = 0x22220001;
-    CHECK(*(volatile uint32_t *)phys_to_virt(pa2) != 0x22220001);
-    CHECK(*(volatile uint32_t *)phys_to_virt(pa1) != 0x11111111);   /* a is untouched */
-    CHECK(vm_fault(0x10001000, 0, 0) != 0);                  /* b has nothing there */
+    FAIL_IF(*(volatile uint32_t *)phys_to_virt(pa2) != 0x22220001);
+    FAIL_IF(*(volatile uint32_t *)phys_to_virt(pa1) != 0x11111111);   /* a is untouched */
+    FAIL_IF(vm_fault(0x10001000, 0, 0) != 0);                  /* b has nothing there */
     aspace_activate(a);
-    CHECK(u[0] != 0x11111111);
-    CHECK(vm_fault(0x10001000, 0, 0) != 1);
-    CHECK(vm_fault(0x10001000, 1, 0) != 0);                  /* a write to read-only */
+    FAIL_IF(u[0] != 0x11111111);
+    FAIL_IF(vm_fault(0x10001000, 0, 0) != 1);
+    FAIL_IF(vm_fault(0x10001000, 1, 0) != 0);                  /* a write to read-only */
 
     /* protect: refilled with the new rights */
-    CHECK(aspace_protect(a, 0x10001000, 1, VM_WRITE) != 0);
-    CHECK(htab_word1(a->ctx * 16 + 1, 0x10001000) != 0);     /* old entry is gone */
+    FAIL_IF(aspace_protect(a, 0x10001000, 1, VM_WRITE) != 0);
+    FAIL_IF(htab_word1(a->ctx * 16 + 1, 0x10001000) != 0);     /* old entry is gone */
     u[1024] = 0x33330001;
-    CHECK(*(volatile uint32_t *)phys_to_virt(pa3) != 0x33330001);
+    FAIL_IF(*(volatile uint32_t *)phys_to_virt(pa3) != 0x33330001);
     w = htab_word1(a->ctx * 16 + 1, 0x10001000);
-    CHECK(!w || PP(w) != 2);
+    FAIL_IF(!w || PP(w) != 2);
 
     /* kernel pages are 00 (rw) and 11 (read-only), never 10 */
-    CHECK(vm_map(VM_BASE + 0x200000, kpa, 1, VM_WRITE) != 0);
+    FAIL_IF(vm_map(VM_BASE + 0x200000, kpa, 1, VM_WRITE) != 0);
     *kv = 1;
     w = htab_word1(15, VM_BASE + 0x200000);
-    CHECK(!w || PP(w) != 0);
-    CHECK(vm_protect(VM_BASE + 0x200000, 1, 0) != 0);
-    CHECK(*kv != 1);
+    FAIL_IF(!w || PP(w) != 0);
+    FAIL_IF(vm_protect(VM_BASE + 0x200000, 1, 0) != 0);
+    FAIL_IF(*kv != 1);
     w = htab_word1(15, VM_BASE + 0x200000);
-    CHECK(!w || PP(w) != 3);
-    CHECK(vm_unmap(VM_BASE + 0x200000, 1) != 0);
-    CHECK(pmm_free(kpa, 1) != 0);
+    FAIL_IF(!w || PP(w) != 3);
+    FAIL_IF(vm_unmap(VM_BASE + 0x200000, 1) != 0);
+    FAIL_IF(pmm_free(kpa, 1) != 0);
 
     /* destroy gives back every frame (a's two, b's one) and the hashed entries,
      * also for a space that is still active */
-    CHECK(!htab_count_ctx(ca) || !htab_count_ctx(cb));
+    FAIL_IF(!htab_count_ctx(ca) || !htab_count_ctx(cb));
     aspace_activate(0);
     aspace_destroy(a);
     aspace_activate(b);
     aspace_destroy(b);
-    CHECK(aspace_current() != aspace_kernel());
-    CHECK(htab_count_ctx(ca) || htab_count_ctx(cb));
-    CHECK(pmm_free_pages() != free0);
-    CHECK(vm_htab_used() != used0);
+    FAIL_IF(aspace_current() != aspace_kernel());
+    FAIL_IF(htab_count_ctx(ca) || htab_count_ctx(cb));
+    FAIL_IF(pmm_free_pages() != free0);
+    FAIL_IF(vm_htab_used() != used0);
     printk("aspace self-test: %s\n", bad ? "FAILED" : "ok");
 }
